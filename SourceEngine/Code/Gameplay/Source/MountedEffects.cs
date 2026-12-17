@@ -38,6 +38,25 @@ static class MountedEffects
 		return effect;
 	}
 
+	/// <summary>
+	/// Aims a beam-like effect between two control points: every path constraint and random-path start in it runs from
+	/// <paramref name="start"/> to <paramref name="end"/>, which follow those objects as they move.
+	/// </summary>
+	public static void SetPathEnds( GameObject effect, GameObject start, GameObject end )
+	{
+		if ( !effect.IsValid() ) return;
+		foreach ( var path in effect.GetComponentsInChildren<SourceParticlePathConstraint>( true ) )
+		{
+			path.Start = start;
+			path.End = end;
+		}
+		foreach ( var path in effect.GetComponentsInChildren<SourceParticleRandomPath>( true ) )
+		{
+			path.Start = start;
+			path.End = end;
+		}
+	}
+
 	/// <summary>The texture behind a Source sprite material, such as sprites/redglow1.</summary>
 	public static Texture SpriteTexture( string name, string mountName ) => SpriteTexture( name, mountName, out _, forSprite: true );
 
