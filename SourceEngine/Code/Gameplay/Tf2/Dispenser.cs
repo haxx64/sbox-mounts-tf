@@ -23,7 +23,9 @@ public sealed class Dispenser : Building
 	[Sync( SyncFlags.FromHost )] public NetList<GameObject> Patients { get; set; } = [];
 	readonly HashSet<BaseAmmoResource> _supplied = [];
 	readonly Dictionary<GameObject, HealingBeam> _beams = [];
-	TimeUntil _nextAmmo;
+	TimeUntil _nextAmmo, _nextMetal;
+	/// <summary>Metal it hands each Engineer in range every 6 seconds: 40, 50 or 60 by level (TF2 wiki).</summary>
+	int MetalPerTick => 30 + Level * 10;
 	float _elapsed;
 	SoundHandle _loop;
 	string _sound;
@@ -44,6 +46,7 @@ public sealed class Dispenser : Building
 		}
 		_elapsed = 0;
 		if ( _nextAmmo <= 0 ) _nextAmmo = 1;
+		if ( _nextMetal <= 0 ) _nextMetal = 6;
 	}
 
 	bool InRange( GameObject target )
@@ -64,6 +67,8 @@ public sealed class Dispenser : Building
 		if ( Npcs.HealthOf( target ) is { Health: > 0 } health && health.Health < health.MaxHealth )
 			health.Health = Math.Min( health.MaxHealth, health.Health + _elapsed * (Level + 1) * 5 );
 
+		if ( _nextMetal <= 0 && target.GetComponent<PlayerController>() is { } player && player.GetComponent<BaseInventoryComponent>()?.Items.OfType<Melee>().Any( x => x.IsWrench ) == true )
+			Tf2Teams.Rules.GiveMetal( player, MetalPerTick );
 		if ( _nextAmmo > 0 || target.GetComponent<BaseInventoryComponent>() is not { } inventory ) return;
 		_supplied.Clear();
 		foreach ( var item in inventory.Items )

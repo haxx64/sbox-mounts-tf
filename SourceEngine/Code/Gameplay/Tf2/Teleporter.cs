@@ -20,6 +20,8 @@ public sealed class Teleporter : Building
 	[Sync( SyncFlags.FromHost )] public Teleporter Partner { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeUntil Recharge { get; private set; }
 	public override Vector3 EyePosition => WorldPosition + Vector3.Up * 6;
+	protected override float RepairPerHit => 100;
+	protected override float HealthPerMetal => 5;
 	protected override string Label => "teleporter";
 	protected override string ObjectName => "OBJ_TELEPORTER";
 	protected override string DamageEffect => "tpdamage";

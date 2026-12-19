@@ -58,11 +58,13 @@ public sealed partial class SentryGun : Building
 		Shells = System.Math.Min( Shells, ShellCapacity );
 	}
 
-	protected override bool Resupply()
+	// A wrench hit loads up to 40 shells at 1 metal each and 8 rockets at 2 each (TF2 wiki).
+	protected override int Resupply( int metal )
 	{
-		var useful = Shells < ShellCapacity || (Level == 3 && Rockets < 20);
-		Shells = System.Math.Min( ShellCapacity, Shells + 40 );
-		if ( Level == 3 ) Rockets = System.Math.Min( 20, Rockets + 8 );
-		return useful;
+		var shells = System.Math.Min( System.Math.Min( 40, ShellCapacity - Shells ), metal );
+		Shells += shells;
+		var rockets = Level == 3 ? System.Math.Min( System.Math.Min( 8, 20 - Rockets ), (metal - shells) / 2 ) : 0;
+		Rockets += rockets;
+		return shells + rockets * 2;
 	}
 }

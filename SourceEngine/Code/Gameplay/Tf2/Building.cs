@@ -41,7 +41,13 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 	protected virtual void OnBuilt() { }
 	protected virtual void OnUpgradeChanged() { }
 	protected virtual void OnDowngraded() { }
-	protected virtual bool Resupply() => false;
+	/// <summary>Refills the building's ammo from up to <paramref name="metal"/> of the Engineer's metal, returning what it used.</summary>
+	protected virtual int Resupply( int metal ) => 0;
+	/// <summary>Health one wrench hit repairs, at <see cref="HealthPerMetal"/> (TF2 wiki: 102 at 3 a metal; teleporters 100 at 5).</summary>
+	protected virtual float RepairPerHit => 102;
+	protected virtual float HealthPerMetal => 3;
+	/// <summary>Metal one wrench hit puts into an upgrade (TF2 wiki).</summary>
+	const int UpgradePerHit = 25;
 	protected virtual string Status => $"{Label} (level {Level})";
 	protected abstract void Think();
 
@@ -328,19 +334,32 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_assisted = 1;
 			return;
 		}
+		// A hit repairs first, then refills ammo, then upgrades, each paid for with the Engineer's metal (TF2 wiki).
+		var rules = Tf2Teams.Rules;
 		string particle = null;
+		var spent = 0;
 		if ( Health < MaxHealth )
 		{
-			Health = Math.Min( MaxHealth, Health + (Shielded ? 34 : 100) );
-			particle = "nutsnbolts_repair";
+			var heal = Math.Min( MaxHealth - Health, RepairPerHit * ItemAttributes.HookCarried( player.GameObject, "mult_repair_value", 1, activeOnly: true ) );
+			var cost = (int)MathF.Ceiling( heal / HealthPerMetal );
+			var paid = rules.TakeMetal( player, cost );
+			if ( paid > 0 )
+			{
+				Health = Math.Min( MaxHealth, Health + Math.Min( heal, paid * HealthPerMetal ) * (Shielded ? 0.34f : 1) );
+				particle = "nutsnbolts_repair";
+				spent += paid;
+			}
 		}
-		else if ( Level < 3 )
+		var ammo = Resupply( rules.MetalOf( player ) );
+		if ( ammo > 0 ) spent += rules.TakeMetal( player, ammo );
+		if ( Health >= MaxHealth && Level < 3 && rules.TakeMetal( player, UpgradePerHit ) is var metal and > 0 )
 		{
 			particle = "nutsnbolts_upgrade";
-			SetUpgrade( Level, UpgradeMetal + 25 );
+			SetUpgrade( Level, UpgradeMetal + metal );
 			OnUpgradeChanged();
+			spent += metal;
 		}
-		ServiceEffect( contact, Constructing || Resupply() || particle is not null, particle );
+		ServiceEffect( contact, spent > 0, particle );
 	}
 
 	protected void SetUpgrade( int level, int metal )
