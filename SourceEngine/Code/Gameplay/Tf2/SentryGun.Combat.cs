@@ -43,12 +43,13 @@ public sealed partial class SentryGun
 			Projectile.Spawn<SentryRocket>( GameObject, "tf2", port.Position, (point - port.Position).Normal * 1100, 100, 146,
 				"models/buildables/sentry3_rockets.mdl", "rockettrail" );
 			Rockets--;
-			_nextRocket = directed ? 2.25f : 3;
+			_nextRocket = directed ? 2.25f : 3.06f;
 			RocketFired();
 		}
 		if ( _nextShot > 0 || (directed && !controller.Firing) ) return;
-		_nextShot = Shells == 0 || Level == 1 ? 0.2f : 0.1f;
-		if ( directed ) _nextShot = Level == 1 ? 0.1f : 0.05f;
+		// TF2 wiki: 0.225 s at level 1, 0.135 s above, 0.18 s for a Mini; wrangled 0.135 s at level 1, 0.09 s otherwise.
+		_nextShot = Shells == 0 ? 0.2f : Mini ? 0.18f : Level == 1 ? 0.225f : 0.135f;
+		if ( directed && Shells > 0 ) _nextShot = Level == 1 && !Mini ? 0.135f : 0.09f;
 		if ( Shells == 0 )
 		{
 			EmptyFire();
@@ -60,7 +61,7 @@ public sealed partial class SentryGun
 		var hit = Scene.Trace.Ray( muzzle.Position, muzzle.Position + direction * (point.Distance( muzzle.Position ) + 100) )
 			.IgnoreGameObjectHierarchy( GameObject ).WithCollisionRules( "bullet" ).WithoutTags( "playercontroller" ).UseHitboxes().Run();
 		if ( DispositionOf( hit.GameObject ) != Disposition.Friendly )
-			BaseCombatWeapon.ShootBullet( hit, 16, DamageForce.FromDamage( 16 ), GameObject, GameObject, BulletTags );
+			BaseCombatWeapon.ShootBullet( hit, Mini ? 8 : 16, DamageForce.FromDamage( Mini ? 8 : 16 ), GameObject, GameObject, BulletTags );
 		Shells--;
 		_rightMuzzle = !_rightMuzzle;
 		ShowShot( attachment, new( hit.EndPosition, hit.Hit, hit.Normal, hit.GameObject, hit.Surface, muzzle.Position ) );

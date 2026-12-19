@@ -182,12 +182,20 @@ public class Melee : MeleeWeapon
 	}
 
 	internal override bool UseDefaultMuzzleFlash => false;
-	protected override bool WantsSecondaryAttack() => Fists ? Input.Down( "attack2" ) : Ball.HasValue && base.WantsSecondaryAttack();
-	public override bool CanSecondaryAttack() => (Fists || Ball.HasValue) && !IsDeploying && CanAttack() && NextSecondaryFire <= 0;
+	protected override bool WantsSecondaryAttack() => Fists ? Input.Down( "attack2" ) : (Ball.HasValue || IsWrench) && base.WantsSecondaryAttack();
+	public override bool CanSecondaryAttack() => (Fists || Ball.HasValue || IsWrench) && !IsDeploying && CanAttack() && NextSecondaryFire <= 0;
 
 	public override void SecondaryAttack()
 	{
 		if ( Fists ) { Swing( right: true ); return; }
+		if ( IsWrench )
+		{
+			// Attack2 at one of your own buildings packs it up to carry with the Construction PDA, as in TF2.
+			SetNextSecondaryFire( 0.5f );
+			var tr = Scene.Trace.Ray( AimRay, 150 ).IgnoreGameObjectHierarchy( GameObject.Root ).WithoutTags( "trigger" ).Run();
+			if ( tr.GameObject?.GetComponentInParent<Building>() is { } building ) BuildPda.RequestPickup( building.GameObject );
+			return;
+		}
 		if ( Ball is not { } ball ) return;
 		SetNextSecondaryFire( ball == Payload.Baseball ? 10 : 7.5f );
 		SetNextPrimaryFire( 0.25f );

@@ -7,7 +7,11 @@ namespace Source1.Tf2;
 /// <summary>Shared construction, upgrades, team damage and maintenance for Engineer buildings.</summary>
 public abstract partial class Building : Component, Component.IDamageable, Component.IPressable, ITf2Building
 {
-	protected Connection Builder { get; private set; }
+	/// <summary>Who built it: Sandbox's spawner, or the Engineer whose Construction PDA placed it.</summary>
+	protected internal Connection Builder { get; internal set; }
+
+	/// <summary>Whether the Engineer can pack it up with the wrench: built, not upgrading and not sapped.</summary>
+	internal bool CanPickUp => Health > 0 && !Constructing && !Sapped;
 
 	protected override void OnStart()
 	{
@@ -73,7 +77,11 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Sync( SyncFlags.FromHost )] public float Health { get; private set; } = 1;
-	public float MaxHealth => Level switch { 1 => 150, 2 => 180, _ => 216 };
+	public virtual float MaxHealth => Level switch { 1 => 150, 2 => 180, _ => 216 };
+	/// <summary>The highest level the wrench can upgrade it to.</summary>
+	protected virtual int MaxLevel => 3;
+	/// <summary>The model's skin for its team: 0 RED, 1 BLU.</summary>
+	protected virtual int Skin => Blue ? 1 : 0;
 	[Sync( SyncFlags.FromHost )] bool BlueTeam { get; set; }
 
 	/// <summary>
@@ -159,7 +167,8 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		Demolish();
 	}
 
-	void Demolish()
+	/// <summary>Blows it up. Host only.</summary>
+	internal void Demolish()
 	{
 		Health = 0;
 		ShowDestruction( WorldPosition, ExplosionSound );
@@ -237,7 +246,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_animation.OverlayLayers = layers;
 		}
 		if ( _shownBlue != Blue ) ShowTeam();
-		var skin = model.GetMaterialGroupName( Blue ? 1 : 0 );
+		var skin = model.GetMaterialGroupName( Math.Min( Skin, model.MaterialGroupCount - 1 ) );
 		if ( Renderer.MaterialGroup != skin ) Renderer.MaterialGroup = skin;
 		if ( Sapped && !Application.IsDedicatedServer ) ShowSapper();
 		if ( !Application.IsDedicatedServer ) UpdateDamageEffect();
@@ -285,7 +294,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	IPressable.Tooltip? IPressable.GetTooltip( IPressable.Event e ) => Blue ? null : new IPressable.Tooltip(
 		Constructing ? $"Building level {Level} ({Progress:P0})" : Health < MaxHealth ? $"Repair {Label} ({Health:0}/{MaxHealth})"
-		: Level < 3 ? $"Upgrade {Label} ({UpgradeMetal}/{UpgradeCost})" : Status, "build", null );
+		: Level < MaxLevel ? $"Upgrade {Label} ({UpgradeMetal}/{UpgradeCost})" : Status, "build", null );
 
 	bool IPressable.CanPress( IPressable.Event e ) => !Blue;
 	bool IPressable.Press( IPressable.Event e ) => Service( e );
@@ -352,7 +361,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		}
 		var ammo = Resupply( rules.MetalOf( player ) );
 		if ( ammo > 0 ) spent += rules.TakeMetal( player, ammo );
-		if ( Health >= MaxHealth && Level < 3 && rules.TakeMetal( player, UpgradePerHit ) is var metal and > 0 )
+		if ( Health >= MaxHealth && Level < MaxLevel && rules.TakeMetal( player, UpgradePerHit ) is var metal and > 0 )
 		{
 			particle = "nutsnbolts_upgrade";
 			SetUpgrade( Level, UpgradeMetal + metal );

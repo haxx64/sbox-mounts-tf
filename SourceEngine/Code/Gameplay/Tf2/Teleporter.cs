@@ -17,6 +17,8 @@ public sealed class Teleporter : Building
 	}
 
 	[Property] public bool Exit { get; set; }
+	/// <summary>The pad's half width and height, for the Construction PDA's blueprint.</summary>
+	public const float HalfWidth = 24, PadHeight = 12;
 	[Sync( SyncFlags.FromHost )] public Teleporter Partner { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeUntil Recharge { get; private set; }
 	public override Vector3 EyePosition => WorldPosition + Vector3.Up * 6;
