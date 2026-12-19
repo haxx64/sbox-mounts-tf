@@ -229,7 +229,8 @@ public class Launcher : Gun
 		var round = LaunchedRound.Fire( this, ray, Round, Ballistics.Damage, charge );
 		if ( Round != Payload.Sticky && Variant != "detonator" ) return;
 		_remote.RemoveAll( bomb => !bomb.IsValid() );
-		var limit = Variant switch { "scottish_resistance" => 14, "stickybomb_jumper" => 2, _ => 8 };
+		// Eight stickies out at once, changed by add_max_pipebombs (Scottish Resistance, Sticky Jumper).
+		var limit = (int)ItemAttributes.Hook( this, "add_max_pipebombs", 8 );
 		if ( _remote.Count >= limit )
 		{
 			_remote[0].Detonate();

@@ -10,7 +10,9 @@ public sealed partial class Mount : SourceGameMount
 	private protected override IEnumerable<string> AdditionalSoundScripts => ["scripts/game_sounds_vo_mvm.txt", "scripts/game_sounds_vo_mvm_mighty.txt"];
 
 	protected override string WeaponScriptPrefix => "scripts/tf_weapon_";
-	protected override string WeaponScriptKey => "E2NcUkG2";
+	/// <summary>The ICE key of TF2's encrypted .ctx scripts: weapons and player classes.</summary>
+	internal const string ScriptKey = "E2NcUkG2";
+	protected override string WeaponScriptKey => ScriptKey;
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
 		ammo == "TF_AMMO_PRIMARY" ? ("Primary Ammo", 200) : base.AmmoDefaults( ammo );
 

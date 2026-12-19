@@ -46,6 +46,8 @@ public sealed partial class Mount
 internal sealed class WeaponData : SourceModelWeaponData
 {
 	internal Item Item { get; private set; }
+	/// <summary>The item's entry in TF2's item schema, whose attributes set its stats.</summary>
+	internal ItemDefinition Definition { get; private set; }
 	Loadout Arms;
 	string Family;
 	internal string Flash, Tracer, Brass;
@@ -58,6 +60,8 @@ internal sealed class WeaponData : SourceModelWeaponData
 		Family = family;
 		Item = item;
 		Arms = Loadout.For( family, item.Name );
+		Definition = ItemSchema.Find( item.Name ) ?? ItemSchema.Stock( "tf_weapon_" + family );
+		if ( Definition is null ) Log.Warning( $"TF2 item {item.Name} has no items_game entry; using the mount's own multipliers." );
 		PrintName = item.Title;
 		// The original scripts predate the right-handed class arm models.
 		BuiltRightHanded = true;
@@ -82,31 +86,32 @@ internal sealed class WeaponData : SourceModelWeaponData
 			"medigun" when item.Name == "quick_fix" => 33.6f,
 			_ => ScriptDamage ?? 0
 		};
-		PlayerDamage = NpcDamage = damage * item.Damage;
+		PlayerDamage = NpcDamage = damage * Attribute( "mult_dmg", item.Damage );
 		CycleTime = Arms.ToolType switch
 		{
 			Tool.Wrangler => 0.1f,
 			not null => 0.3f,
-			_ => Math.Max( 0.04f, script.Float( "TimeFireDelay", 0.8f ) * item.Delay )
+			_ => Math.Max( 0.04f, script.Float( "TimeFireDelay", 0.8f ) * Attribute( "mult_postfiredelay", item.Delay ) )
 		};
-		Bullets = Arms.Round is null ? Scale( script.Integer( "BulletsPerShot", 1 ), item.Pellets ) : 1;
+		Bullets = Arms.Round is null ? Scale( script.Integer( "BulletsPerShot", 1 ), Attribute( "mult_bullets_per_shot", item.Pellets ) ) : 1;
 		SmackDelay = script.Float( "SmackDelay", 0.2f );
 		Spread = MathF.Atan( script.Float( "Spread" ) ).RadianToDegree();
-		if ( item.Name == "tomislav" ) Spread *= 0.8f;
+		Spread *= Attribute( "mult_spread_scale", 1 );
 		if ( family == "medigun" ) Range = 450;
 		if ( Arms.Reserve > 0 )
 		{
 			PrimaryAmmo ??= "TF_AMMO_PRIMARY";
-			if ( family != "minigun" ) PrimaryReserveMax = Arms.Reserve;
+			var reserve = Reserve( script );
+			if ( family != "minigun" ) PrimaryReserveMax = reserve;
 			if ( item.Name == "widowmaker" )
 			{
 				PrimaryAmmo = "TF_AMMO_METAL";
 				ClipSize = -1;
 			}
 			else if ( family is "raygun" or "drg_pomson" or "particle_cannon" ) ClipSize = 4;
-			else if ( ClipSize > 0 ) ClipSize = Scale( ClipSize, item.Clip );
-			DefaultClip = item.Name == "beggars_bazooka" ? Arms.Reserve : Math.Max( ClipSize, 0 ) + Arms.Reserve;
-			if ( Arms.Shells && script.Float( "TimeReload" ) is > 0 and var time ) ShellInsertTime = time;
+			else if ( ClipSize > 0 ) ClipSize = Scale( ClipSize, Attribute( "mult_clipsize", item.Clip ) );
+			DefaultClip = item.Name == "beggars_bazooka" ? reserve : Math.Max( ClipSize, 0 ) + reserve;
+			if ( Arms.Shells && script.Float( "TimeReload" ) is > 0 and var time ) ShellInsertTime = time * Attribute( "mult_reload_time", 1 ) * Attribute( "mult_reload_time_hidden", 1 );
 			if ( family == "raygun" ) ShellInsertTime = 1f / 3;
 		}
 		else PrimaryAmmo = null;
@@ -148,6 +153,33 @@ internal sealed class WeaponData : SourceModelWeaponData
 		if ( (item.Fire ?? Sounds.GetValueOrDefault( "melee_miss" )) is { } fire ) Sounds["single_shot"] = fire;
 	}
 
+	/// <summary>
+	/// An attribute class's combined value on this item, from a base of 1. Without a schema entry it falls back to
+	/// <paramref name="fallback"/>, the mount's own multiplier.
+	/// </summary>
+	float Attribute( string attributeClass, float fallback ) => Definition?.Hook( attributeClass, 1 ) ?? fallback;
+
+	/// <summary>
+	/// The spare ammo the item's class carries for the script's ammo type (scripts/playerclasses AmmoMax), changed by
+	/// the item's max ammo attributes. Falls back to the loadout's number when the class script can't be read.
+	/// </summary>
+	int Reserve( VmtParameters script )
+	{
+		// mod_use_metal_ammo_type (the Widowmaker) fires the class's metal instead.
+		var ammo = Definition?.Has( "mod_use_metal_ammo_type" ) == true ? "tf_ammo_metal"
+			: script.String( "primary_ammo" )?.ToLowerInvariant() is { Length: > 0 } name && name != "none" ? name : "tf_ammo_primary";
+		var pool = PlayerClasses.Get( Arms.Class )?.MaxAmmo( ammo ) ?? 0;
+		if ( pool <= 0 ) return Arms.Reserve;
+		var scale = ammo switch
+		{
+			"tf_ammo_primary" => Attribute( "mult_maxammo_primary", 1 ),
+			"tf_ammo_secondary" => Attribute( "mult_maxammo_secondary", 1 ),
+			"tf_ammo_metal" => Attribute( "mult_maxammo_metal", 1 ),
+			_ => 1
+		};
+		return Math.Max( 1, (int)MathF.Round( pool * scale ) );
+	}
+
 	static int Scale( int count, float factor ) => Math.Max( 1, (int)MathF.Round( count * factor ) );
 
 	internal IEnumerable<EntityDefinition> Prefabs()
@@ -167,7 +199,8 @@ internal sealed class WeaponData : SourceModelWeaponData
 			{
 				w.SecondaryAutomatic = true;
 				w.Prefix = Arms.Prefix;
-				w.WindUpTime = Item.Name switch { "natascha" => 0.975f, "brass_beast" => 1.125f, "tomislav" => 0.6f, _ => 0.75f };
+				// The stock spin-up, scaled by mult_minigun_spinup_time (Natascha, Brass Beast, Tomislav).
+				w.WindUpTime = 0.75f * Attribute( "mult_minigun_spinup_time", 1 );
 				w.SoundSet = Item.Name switch
 				{
 					"natascha" => "Weapon_Minifun", "brass_beast" => "Weapon_Gatling",
@@ -178,7 +211,8 @@ internal sealed class WeaponData : SourceModelWeaponData
 			"flamethrower" => Set<FlameThrower>( WeaponBucket.Primary, w =>
 			{
 				w.ContinuousFireRate = true;
-				w.AirblastCost = Item.Name switch { "backburner" => 50, "phlogistinator" => 0, "degreaser" => 25, _ => 20 };
+				// 20 ammo per airblast, scaled by mult_airblast_cost (Backburner, Degreaser). The Phlogistinator can't airblast.
+				w.AirblastCost = Definition?.Has( "airblast_disabled" ) == true ? 0 : (int)MathF.Round( 20 * Attribute( "mult_airblast_cost", 1 ) );
 				w.SoundSet = Item.Fire?.Split( '.' )[0];
 				if ( Item.Name == "phlogistinator" ) w.FlameParticle = "drg_phlo_stream";
 				if ( Item.Name == "rainblower" ) w.FlameParticle = "flamethrower_rainbow";
