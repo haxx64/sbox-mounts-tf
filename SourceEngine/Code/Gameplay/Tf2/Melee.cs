@@ -12,7 +12,7 @@ public class Melee : MeleeWeapon
 
 	protected string Variant => (Setup.Data as WeaponData)?.Item?.Name;
 	/// <summary>The holder's team: a player's when they're on one, a TF2 character's, else the team the weapon was spawned for.</summary>
-	bool Blue => GetComponentInParent<PlayerController>() is { } holder && Tf2Teams.HasTeam( holder ) ? Tf2Teams.IsBlue( holder ) : Holder is Character npc ? npc.Blue : (Setup.Data as WeaponData)?.Blue == true;
+	internal bool Blue => GetComponentInParent<PlayerController>() is { } holder && Tf2Teams.HasTeam( holder ) ? Tf2Teams.IsBlue( holder ) : Holder is Character npc ? npc.Blue : (Setup.Data as WeaponData)?.Blue == true;
 	bool Fists => HoldType == WeaponHolds.Fists;
 	bool Slap => Prefix == "slap_";
 	bool SingleSwing => Prefix == "melee_allclass_" && HoldType != WeaponHolds.MeleeTwoHanded;
@@ -188,12 +188,20 @@ public class Melee : MeleeWeapon
 	}
 
 	internal override bool UseDefaultMuzzleFlash => false;
-	protected override bool WantsSecondaryAttack() => Fists ? Input.Down( "attack2" ) : Ball.HasValue && base.WantsSecondaryAttack();
-	public override bool CanSecondaryAttack() => (Fists || Ball.HasValue) && !IsDeploying && CanAttack() && NextSecondaryFire <= 0;
+	protected override bool WantsSecondaryAttack() => Fists ? Input.Down( "attack2" ) : (Ball.HasValue || IsWrench) && base.WantsSecondaryAttack();
+	public override bool CanSecondaryAttack() => (Fists || Ball.HasValue || IsWrench) && !IsDeploying && CanAttack() && NextSecondaryFire <= 0;
 
 	public override void SecondaryAttack()
 	{
 		if ( Fists ) { Swing( right: true ); return; }
+		if ( IsWrench )
+		{
+			// Attack2 at one of your own buildings packs it up to carry with the Construction PDA, as in TF2.
+			SetNextSecondaryFire( 0.5f );
+			var tr = Scene.Trace.Ray( AimRay, 150 ).IgnoreGameObjectHierarchy( GameObject.Root ).WithoutTags( "trigger" ).Run();
+			if ( tr.GameObject?.GetComponentInParent<Building>() is { } building ) BuildPda.RequestPickup( building.GameObject );
+			return;
+		}
 		if ( Ball is not { } ball ) return;
 		SetNextSecondaryFire( ball == Payload.Baseball ? 10 : 7.5f );
 		SetNextPrimaryFire( 0.25f );

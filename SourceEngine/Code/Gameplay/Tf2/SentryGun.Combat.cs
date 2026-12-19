@@ -43,12 +43,13 @@ public sealed partial class SentryGun
 			Projectile.Spawn<SentryRocket>( GameObject, "tf2", port.Position, (point - port.Position).Normal * 1100, 100, 146,
 				"models/buildables/sentry3_rockets.mdl", SourceWaterMap.IsUnderwater( Scene, port.Position ) ? "rockettrail_underwater" : "rockettrail" );
 			Rockets--;
-			_nextRocket = directed ? 2.25f : 3;
+			_nextRocket = directed ? 2.25f : 3.06f;
 			RocketFired();
 		}
 		if ( _nextShot > 0 || (directed && !controller.Firing) ) return;
-		_nextShot = Shells == 0 || Level == 1 ? 0.2f : 0.1f;
-		if ( directed ) _nextShot = Level == 1 ? 0.1f : 0.05f;
+		// TF2 wiki: 0.225 s at level 1, 0.135 s above, 0.18 s for a Mini; wrangled 0.135 s at level 1, 0.09 s otherwise.
+		_nextShot = Shells == 0 ? 0.2f : Mini ? 0.18f : Level == 1 ? 0.225f : 0.135f;
+		if ( directed && Shells > 0 ) _nextShot = Level == 1 && !Mini ? 0.135f : 0.09f;
 		if ( Shells == 0 )
 		{
 			EmptyFire();
@@ -60,7 +61,7 @@ public sealed partial class SentryGun
 		var hit = Scene.Trace.Ray( muzzle.Position, muzzle.Position + direction * (point.Distance( muzzle.Position ) + 100) )
 			.IgnoreGameObjectHierarchy( GameObject ).WithCollisionRules( "bullet" ).WithoutTags( "playercontroller" ).UseHitboxes().Run();
 		if ( DispositionOf( hit.GameObject ) != Disposition.Friendly )
-			BaseCombatWeapon.ShootBullet( hit, 16, DamageForce.FromDamage( 16 ), GameObject, GameObject, BulletTags );
+			BaseCombatWeapon.ShootBullet( hit, Mini ? 8 : 16, DamageForce.FromDamage( Mini ? 8 : 16 ), GameObject, GameObject, BulletTags );
 		Shells--;
 		_rightMuzzle = !_rightMuzzle;
 		ShowShot( attachment, new( hit.EndPosition, hit.Hit, hit.Normal, hit.GameObject, hit.Surface, muzzle.Position ) );
@@ -74,7 +75,11 @@ public sealed partial class SentryGun
 		var distance = 1100f * 1100f;
 		void Consider( GameObject candidate )
 		{
-			if ( !candidate.IsValid() || candidate == GameObject || DispositionOf( candidate ) != Disposition.Hostile ) return;
+			if ( !candidate.IsValid() || candidate == GameObject || Tf2SpyState.IsHidden( candidate ) ) return;
+			var disposition = Tf2SpyState.DisguisedAs( candidate ) is { } disguiseBlue
+				? (disguiseBlue == Blue ? Disposition.Friendly : Disposition.Hostile)
+				: DispositionOf( candidate );
+			if ( disposition != Disposition.Hostile ) return;
 			var point = AimPoint( candidate );
 			var range = EyePosition.DistanceSquared( point );
 			if ( range >= distance ) return;
@@ -85,12 +90,13 @@ public sealed partial class SentryGun
 		}
 		if ( BaseNpc.IsLiveTarget( _enemy ) ) Consider( _enemy );
 		foreach ( var npc in Scene.GetSystem<NpcSystem>().Npcs ) if ( npc.Health > 0 ) Consider( npc.GameObject );
-		if ( Blue )
-			foreach ( var player in Scene.GetAllComponents<PlayerController>() )
-				if ( BaseNpc.IsLiveTarget( player.GameObject ) ) Consider( player.GameObject );
+		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
+			if ( BaseNpc.IsLiveTarget( player.GameObject ) ) Consider( player.GameObject );
 		foreach ( var building in Scene.GetAllComponents<Building>() ) if ( building.Health > 0 ) Consider( building.GameObject );
 		return best;
 	}
+
+	protected override void OnTeamChanged() => _enemy = null;
 
 	protected override void AnimateActive()
 	{

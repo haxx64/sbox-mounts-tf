@@ -17,11 +17,15 @@ public sealed class Teleporter : Building
 	}
 
 	[Property] public bool Exit { get; set; }
+	/// <summary>The pad's half width and height, for the Construction PDA's blueprint.</summary>
+	public const float HalfWidth = 24, PadHeight = 12;
 	[Sync( SyncFlags.FromHost )] public Teleporter Partner { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeUntil Recharge { get; private set; }
 	public override Vector3 EyePosition => WorldPosition + Vector3.Up * 6;
+	protected override float RepairPerHit => 100;
+	protected override float HealthPerMetal => 5;
 	protected override string Label => "teleporter";
-	protected override string ExplosionSound => "Building_Teleporter.Explode";
+	protected override string ObjectName => "OBJ_TELEPORTER";
 	protected override string DamageEffect => "tpdamage";
 	protected override string ModelName => State == BuildingState.Constructing ? "teleporter" : "teleporter_light";
 	protected override string Idle => State == BuildingState.Constructing ? "idle" : "ref";
@@ -62,6 +66,20 @@ public sealed class Teleporter : Building
 			Recharge = Partner.Recharge = Level switch { 1 => 10, 2 => 5, _ => 3 };
 			break;
 		}
+	}
+
+	protected override void OnTeamChanged()
+	{
+		// The two ends only pair within one team.
+		if ( Partner.IsValid() ) Partner.Partner = null;
+		Partner = null;
+	}
+
+	protected override void OnTeamShown()
+	{
+		_spin?.Stop();
+		if ( _effect.IsValid() ) ITemporaryEffect.DisableLoopingEffects( _effect );
+		_spinning = false;
 	}
 
 	protected override void OnUpgradeChanged()

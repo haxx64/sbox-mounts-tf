@@ -7,7 +7,11 @@ namespace Source1.Tf2;
 /// <summary>Shared construction, upgrades, team damage and maintenance for Engineer buildings.</summary>
 public abstract partial class Building : Component, Component.IDamageable, Component.IPressable, ITf2Building
 {
-	protected Connection Builder { get; private set; }
+	/// <summary>Who built it: Sandbox's spawner, or the Engineer whose Construction PDA placed it.</summary>
+	protected internal Connection Builder { get; internal set; }
+
+	/// <summary>Whether the Engineer can pack it up with the wrench: built, not upgrading and not sapped.</summary>
+	internal bool CanPickUp => Health > 0 && !Constructing && !Sapped;
 
 	protected override void OnStart()
 	{
@@ -20,10 +24,15 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	public virtual Vector3 EyePosition => WorldPosition + Vector3.Up * 32;
 	protected virtual bool Shielded => false;
-	protected virtual float BuildTime => 21;
+	/// <summary>The building's block in TF2's scripts/objects.txt, such as OBJ_SENTRYGUN.</summary>
+	protected abstract string ObjectName { get; }
+	/// <summary>Its objects.txt stats; the fallbacks are TF2's shipped values, for when the file can't be read.</summary>
+	internal BuildingData Data => BuildingData.Get( ObjectName, new BuildingData( 20, 100, 200, 1.5f, null ) );
+	protected virtual float BuildTime => Data.BuildTime;
+	int UpgradeCost => Math.Max( 1, Data.UpgradeCost );
 	protected abstract string ModelName { get; }
 	protected virtual string SapperModel => Label;
-	protected abstract string ExplosionSound { get; }
+	protected virtual string ExplosionSound => Data.ExplodeSound;
 	protected abstract string Label { get; }
 	protected abstract string DamageEffect { get; }
 	protected virtual string DamageAttachment => "build_point_0";
@@ -36,7 +45,13 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 	protected virtual void OnBuilt() { }
 	protected virtual void OnUpgradeChanged() { }
 	protected virtual void OnDowngraded() { }
-	protected virtual bool Resupply() => false;
+	/// <summary>Refills the building's ammo from up to <paramref name="metal"/> of the Engineer's metal, returning what it used.</summary>
+	protected virtual int Resupply( int metal ) => 0;
+	/// <summary>Health one wrench hit repairs, at <see cref="HealthPerMetal"/> (TF2 wiki: 102 at 3 a metal; teleporters 100 at 5).</summary>
+	protected virtual float RepairPerHit => 102;
+	protected virtual float HealthPerMetal => 3;
+	/// <summary>Metal one wrench hit puts into an upgrade (TF2 wiki).</summary>
+	const int UpgradePerHit = 25;
 	protected virtual string Status => $"{Label} (level {Level})";
 	protected abstract void Think();
 
@@ -62,8 +77,55 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Sync( SyncFlags.FromHost )] public float Health { get; private set; } = 1;
-	public float MaxHealth => Level switch { 1 => 150, 2 => 180, _ => 216 };
-	[Property] public bool Blue { get; set; }
+	public virtual float MaxHealth => Level switch { 1 => 150, 2 => 180, _ => 216 };
+	/// <summary>The highest level the wrench can upgrade it to.</summary>
+	protected virtual int MaxLevel => 3;
+	/// <summary>The model's skin for its team: 0 RED, 1 BLU.</summary>
+	protected virtual int Skin => Blue ? 1 : 0;
+	[Sync( SyncFlags.FromHost )] bool BlueTeam { get; set; }
+
+	/// <summary>
+	/// Whether the building is on BLU. It can be switched in Sandbox's inspector: the host then unpairs, unsaps and
+	/// retargets it, and every client changes its skin, beams and effects. The team decides the skin: a skin picked in
+	/// the inspector snaps back to the team's.
+	/// </summary>
+	[Property, ClientEditable, Title( "BLU team" )]
+	public bool Blue
+	{
+		get => BlueTeam;
+		set
+		{
+			if ( BlueTeam == value ) return;
+			BlueTeam = value;
+			if ( Networking.IsHost && Health > 0 && GameObject.IsValid() && GameObject.Enabled ) ChangeTeam();
+		}
+	}
+
+	bool? _shownBlue;
+
+	/// <summary>On the host, after <see cref="Blue"/> changes.</summary>
+	protected virtual void OnTeamChanged() { }
+	/// <summary>On every client, once the new team has arrived.</summary>
+	protected virtual void OnTeamShown() { }
+
+	void ChangeTeam()
+	{
+		Sapper = null;
+		_spy = null;
+		OnTeamChanged();
+	}
+
+	void ShowTeam()
+	{
+		var first = _shownBlue is null;
+		_shownBlue = Blue;
+		if ( first ) return;
+		if ( _sapperModel.IsValid() ) _sapperModel.Destroy();
+		_sapperTimer?.Stop();
+		_sapperTimer = null;
+		_damageStage = -1;
+		OnTeamShown();
+	}
 	[Sync( SyncFlags.FromHost )] public int Level { get; private set; } = 1;
 	[Sync( SyncFlags.FromHost )] public BuildingState State { get; protected set; }
 	[Sync( SyncFlags.FromHost )] public float Progress { get; private set; }
@@ -80,21 +142,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 	int _nextAssemblyEvent;
 	bool _firstSample;
 
-	internal Disposition DispositionOf( GameObject actor )
-	{
-		if ( !actor.IsValid() ) return Disposition.Neutral;
-		if ( actor.GetComponentInParent<Building>() is { } building )
-			return building.Blue == Blue ? Disposition.Friendly : Disposition.Hostile;
-		var faction = actor.GetComponentInParent<BaseNpc>()?.Faction;
-		if ( actor.GetComponentInParent<PlayerController>().IsValid() ) faction = Factions.Player;
-		return faction switch
-		{
-			Factions.Enemy => Blue ? Disposition.Friendly : Disposition.Hostile,
-			Factions.Player or Factions.Ally or Factions.Citizen => Blue ? Disposition.Hostile : Disposition.Friendly,
-			Factions.Monster => Disposition.Hostile,
-			_ => Disposition.Neutral
-		};
-	}
+	internal Disposition DispositionOf( GameObject actor ) => Tf2Teams.DispositionOf( Blue, actor );
 
 	public void OnDamage( in DamageInfo damage )
 	{
@@ -105,7 +153,8 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		Demolish();
 	}
 
-	void Demolish()
+	/// <summary>Blows it up. Host only.</summary>
+	internal void Demolish()
 	{
 		Health = 0;
 		ShowDestruction( WorldPosition, ExplosionSound );
@@ -138,7 +187,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		if ( Health <= 0 ) return;
 		if ( Networking.IsHost && Constructing && !Sapped )
 		{
-			var duration = State == BuildingState.Upgrading ? 1.5f : BuildTime;
+			var duration = State == BuildingState.Upgrading ? Data.UpgradeDuration : BuildTime;
 			var step = Math.Min( 1 - Progress, Time.Delta * (_assisted > 0 && Level == 1 ? 2 : 1) / duration );
 			Progress += step;
 			if ( State == BuildingState.Constructing ) Health = Math.Min( MaxHealth, Health + step * (MaxHealth - 1) );
@@ -175,7 +224,6 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_nextAssemblyEvent = 0;
 			_firstSample = true;
 			_assemblyEvents = Constructing && clip is not null ? ModelSequences.Of( model ).Get( clip )?.Events.OrderBy( e => e.Cycle ).ToArray() ?? [] : [];
-			Renderer.MaterialGroup = model.GetMaterialGroupName( Blue ? 1 : 0 );
 			_animation.Dispose();
 			_animation.TimeControlledOverlay = "assembly";
 			var layers = new Dictionary<string, IReadOnlyList<string>>();
@@ -183,6 +231,9 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			ConfigureAnimation( layers );
 			_animation.OverlayLayers = layers;
 		}
+		if ( _shownBlue != Blue ) ShowTeam();
+		var skin = model.GetMaterialGroupName( Math.Min( Skin, model.MaterialGroupCount - 1 ) );
+		if ( Renderer.MaterialGroup != skin ) Renderer.MaterialGroup = skin;
 		if ( Sapped && !Application.IsDedicatedServer ) ShowSapper();
 		if ( !Application.IsDedicatedServer ) UpdateDamageEffect();
 		if ( !_animation.Ensure( Renderer, _sequences, Idle ) ) return;
@@ -227,11 +278,21 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_smoke = MountedEffects.Attach( $"{DamageEffect}_{stage}", attachment, "tf2" );
 	}
 
-	IPressable.Tooltip? IPressable.GetTooltip( IPressable.Event e ) => Blue ? null : new IPressable.Tooltip(
-		Constructing ? $"Building level {Level} ({Progress:P0})" : Health < MaxHealth ? $"Repair {Label} ({Health:0}/{MaxHealth})"
-		: Level < 3 ? $"Upgrade {Label} ({UpgradeMetal}/200)" : Status, "build", null );
+	bool CanService( PlayerController player )
+	{
+		if ( !player.IsValid() ) return false;
+		if ( Tf2Teams.HasTeam( player ) ) return Tf2Teams.IsBlue( player ) == Blue;
+		return player.GetComponent<BaseInventoryComponent>()?.ActiveItem is Melee { IsWrench: true } wrench ? wrench.Blue == Blue : !Blue;
+	}
 
-	bool IPressable.CanPress( IPressable.Event e ) => !Blue;
+	bool CanPressPlayer( IPressable.Event e ) =>
+		e.Source?.GameObject?.GetComponentInParent<PlayerController>() is { } player ? CanService( player ) : !Blue;
+
+	IPressable.Tooltip? IPressable.GetTooltip( IPressable.Event e ) => !CanPressPlayer( e ) ? null : new IPressable.Tooltip(
+		Constructing ? $"Building level {Level} ({Progress:P0})" : Health < MaxHealth ? $"Repair {Label} ({Health:0}/{MaxHealth})"
+		: Level < MaxLevel ? $"Upgrade {Label} ({UpgradeMetal}/{UpgradeCost})" : Status, "build", null );
+
+	bool IPressable.CanPress( IPressable.Event e ) => CanPressPlayer( e );
 	bool IPressable.Press( IPressable.Event e ) => Service( e );
 	bool IPressable.Pressing( IPressable.Event e ) => Service( e );
 
@@ -267,8 +328,10 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	internal void Wrench( GameObject wielder, Vector3 eye )
 	{
-		if ( !Networking.IsHost || !wielder.IsValid() || DispositionOf( wielder ) != Disposition.Friendly
-			|| _nextService > 0 || State == BuildingState.Upgrading ) return;
+		// Players service their own team's buildings; TF2 characters go by team like everything else.
+		var player = wielder.IsValid() ? wielder.GetComponent<PlayerController>() : null;
+		var friendly = wielder.IsValid() && (player.IsValid() ? CanService( player ) : DispositionOf( wielder ) == Disposition.Friendly);
+		if ( !Networking.IsHost || !friendly || _nextService > 0 || State == BuildingState.Upgrading ) return;
 		var point = EyePosition;
 		if ( eye.Distance( point ) > 96 ) return;
 		var trace = Scene.Trace.Ray( eye, point ).IgnoreGameObjectHierarchy( wielder ).WithoutTags( "trigger" ).Run();
@@ -281,25 +344,40 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_assisted = 1;
 			return;
 		}
+		// A hit repairs first, then refills ammo, then upgrades, each paid for with the Engineer's metal (TF2 wiki).
+		// TF2 characters carry no metal, so their wrench works for free.
+		var rules = Tf2Teams.Rules;
+		int Take( int amount ) => player.IsValid() ? rules.TakeMetal( player, amount ) : Math.Max( amount, 0 );
 		string particle = null;
+		var spent = 0;
 		if ( Health < MaxHealth )
 		{
-			Health = Math.Min( MaxHealth, Health + (Shielded ? 34 : 100) );
-			particle = "nutsnbolts_repair";
+			var heal = Math.Min( MaxHealth - Health, RepairPerHit * ItemAttributes.HookCarried( wielder, "mult_repair_value", 1, activeOnly: true ) );
+			var cost = (int)MathF.Ceiling( heal / HealthPerMetal );
+			var paid = Take( cost );
+			if ( paid > 0 )
+			{
+				Health = Math.Min( MaxHealth, Health + Math.Min( heal, paid * HealthPerMetal ) * (Shielded ? 0.34f : 1) );
+				particle = "nutsnbolts_repair";
+				spent += paid;
+			}
 		}
-		else if ( Level < 3 )
+		var ammo = Resupply( player.IsValid() ? rules.MetalOf( player ) : int.MaxValue );
+		if ( ammo > 0 ) spent += Take( ammo );
+		if ( Health >= MaxHealth && Level < MaxLevel && Take( UpgradePerHit ) is var metal and > 0 )
 		{
 			particle = "nutsnbolts_upgrade";
-			SetUpgrade( Level, UpgradeMetal + 25 );
+			SetUpgrade( Level, UpgradeMetal + metal );
 			OnUpgradeChanged();
+			spent += metal;
 		}
-		ServiceEffect( contact, Constructing || Resupply() || particle is not null, particle );
+		ServiceEffect( contact, spent > 0, particle );
 	}
 
 	protected void SetUpgrade( int level, int metal )
 	{
-		UpgradeMetal = metal % 200;
-		var next = level + metal / 200;
+		UpgradeMetal = metal % UpgradeCost;
+		var next = level + metal / UpgradeCost;
 		if ( next <= Level ) return;
 		Level = next;
 		Health = MaxHealth;

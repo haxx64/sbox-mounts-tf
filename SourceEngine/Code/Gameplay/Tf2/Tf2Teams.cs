@@ -68,6 +68,27 @@ public static class Tf2Teams
 		set => _rules = value;
 	}
 
+	/// <summary>
+	/// A RED and a BLU spawn-menu entry for a TF2 tool that isn't in the item schema's weapon list, such as the PDAs.
+	/// <paramref name="slot"/> counts from 0, so 3 is the 4 key.
+	/// </summary>
+	internal static IEnumerable<EntityDefinition> WeaponPair<T>( int slot, string name, string title, string worldModel, string viewModel,
+		Action<T> configure, Action<ViewModel> configureView = null ) where T : Weapon, new()
+	{
+		foreach ( var blue in new[] { false, true } )
+			foreach ( var definition in EntityPrefab.WeaponSet<T>( "tf2", (WeaponBucket)slot, VariantName( name, blue ), $"{title} ({(blue ? "BLU" : "RED")})",
+				worldModel, viewModel, w =>
+				{
+					configure( w );
+					w.GameObject.AddComponent<TeamSkin>().Blue = blue;
+				}, v =>
+				{
+					configureView?.Invoke( v );
+					v.GameObject.AddComponent<TeamSkin>().Blue = blue;
+				} ) )
+				yield return definition;
+	}
+
 	/// <summary>The suffix of a BLU spawn-menu entry: <c>directhit</c> is RED, <c>directhit_blu</c> BLU.</summary>
 	public const string BlueSuffix = "_blu";
 
