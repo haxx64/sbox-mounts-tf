@@ -112,3 +112,47 @@ public sealed partial class Tf2Status
 		AttributeOnKill( death.Victim, info );
 	}
 }
+
+/// <summary>TF2's random crits and its distance ramp-up and falloff, for hits from the mount's TF2 weapons.</summary>
+public sealed partial class Tf2Status
+{
+	/// <summary>How close together a weapon's hits count as one attack, so a shotgun's pellets crit together.</summary>
+	const float SameAttack = 0.05f;
+
+	readonly Dictionary<BaseCombatWeapon, (RealTimeSince At, Tf2Crit Crit)> _attackCrits = new();
+
+	static Tf2WeaponProfile ProfileOf( BaseCombatWeapon weapon ) =>
+		weapon is Melee ? Tf2WeaponProfile.Melee : Tf2WeaponProfile.For( ItemAttributes.Of( weapon )?.ItemClass );
+
+	/// <summary>
+	/// The crit an attack gets from the attacker's boosts and a random roll. The roll is made once for all the hits of one
+	/// attack, and only for the mount's TF2 weapons whose crit chance the item allows (mult_crit_chance 0 turns it off).
+	/// </summary>
+	Tf2Crit AttackCrit( BaseCombatWeapon weapon, GameObject dealer, DamageInfo info )
+	{
+		var boost = Tf2Damage.Boost( dealer );
+		if ( weapon is null || ItemAttributes.Of( weapon ) is null || info.Tags.Has( "afterburn" ) || info.Tags.Has( "bleed" ) ) return boost;
+		if ( _attackCrits.TryGetValue( weapon, out var last ) && last.At < SameAttack ) return last.Crit;
+		var profile = ProfileOf( weapon );
+		if ( ItemAttributes.Hook( weapon, "mult_crit_chance", 1 ) <= 0 ) profile = profile with { Crits = Tf2CritKind.None };
+		var crit = Tf2Damage.RollCrit( dealer, profile );
+		_attackCrits[weapon] = (0, crit);
+		if ( _attackCrits.Count > 64 )
+			foreach ( var gone in _attackCrits.Keys.Where( x => !x.IsValid() ).ToList() ) _attackCrits.Remove( gone );
+		return crit;
+	}
+
+	/// <summary>Ramp-up close in and falloff far away, by the attacker's distance: none on a crit, and only ramp-up on a mini-crit.</summary>
+	static void DistanceDamage( Component.IDamageable.DamageEvent e, DamageInfo info )
+	{
+		var weapon = WeaponOf( info );
+		var dealer = DealerOf( info );
+		if ( weapon is null || !dealer.IsValid() || SelfInflicted( e, info ) || info.Tags.Has( Tf2DamageTags.Critical ) ) return;
+		if ( info.Tags.Has( "afterburn" ) || info.Tags.Has( "bleed" ) || ItemAttributes.Of( weapon ) is null ) return;
+		var profile = ProfileOf( weapon );
+		if ( !profile.UsesDistance ) return;
+		var scale = Tf2Damage.DistanceScale( dealer.WorldPosition.Distance( e.Victim.WorldPosition ), profile );
+		if ( info.Tags.Has( Tf2DamageTags.MiniCritical ) ) scale = MathF.Max( 1, scale );
+		e.AcceptedDamage *= scale;
+	}
+}

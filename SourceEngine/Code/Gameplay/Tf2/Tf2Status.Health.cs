@@ -109,7 +109,6 @@ public sealed partial class Tf2Status
 			hit.Tags.Add( "burn" );
 			hit.Tags.Add( "afterburn" );
 			foreach ( var victim in target.GetComponents<Component.IDamageable>() ) victim.OnDamage( hit );
-			Tf2Damage.RecordDamage( fire.Source, BurnDamage * fire.Scale, Tf2Crit.None );
 		}
 	}
 

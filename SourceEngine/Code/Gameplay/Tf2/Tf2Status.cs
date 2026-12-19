@@ -334,6 +334,7 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 			Add( dealer, Tf2Cond.MarkedForDeath, CritColaMark, dealer );
 		AttributeDamage( e, info );
 		MiniCrit( e, info );
+		DistanceDamage( e, info );
 		Defend( e, info );
 		Resist( e, info );
 		// Carried items such as the Bushwacka and Darwin's Danger Shield change what their carrier takes.
@@ -351,7 +352,7 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 		var weapon = WeaponOf( info );
 		// A crit-boosted attacker's hits crit, as do some weapons against some targets. Weapons that roll their own crits
 		// tag the hit first and skip this.
-		var crit = Tf2Damage.Boost( dealer );
+		var crit = Current?.AttackCrit( weapon, dealer, info ) ?? Tf2Damage.Boost( dealer );
 		var attribute = AttributeCrit( e, info, weapon, dealer );
 		if ( attribute > crit ) crit = attribute;
 		if ( crit == Tf2Crit.None && (Has( e.Victim, Tf2Cond.Jarated | Tf2Cond.MarkedForDeath ) || Tf2Carried.TakesMiniCrits( e.Victim )) ) crit = Tf2Crit.Mini;
@@ -417,6 +418,9 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 		if ( e.DamageInfo is { } hitInfo )
 		{
 			AttributeOnHit( e, hitInfo );
+			// Random crit chances grow with recent damage that wasn't a crit.
+			if ( !hitInfo.Tags.Has( Tf2DamageTags.Critical ) && !hitInfo.Tags.Has( Tf2DamageTags.MiniCritical ) && DealerOf( hitInfo ) is { } scorer && scorer.Root != e.Victim.Root )
+				Tf2Damage.RecordDamage( scorer, e.AcceptedDamage, Tf2Crit.None );
 			if ( hitInfo.Tags.Has( DamageTags.Explosion ) && e.Victim.GetComponent<PlayerController>() is { } launched ) Tf2Blast.Launched( launched );
 		}
 		foreach ( var (effects, _) in Tf2Carried.Of( e.Victim ).ToList() ) effects.OnCarrierHurt( e );
