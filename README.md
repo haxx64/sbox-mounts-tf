@@ -6,13 +6,14 @@ This is an unofficial community project, not affiliated with Valve or Facepunch.
 
 ## Branches
 
-The work is split into branches meant to go upstream as separate pull requests:
+The work is rebuilt on Facepunch's current TF2 mount, as a chain of branches, each built on the one before:
 
-1. `mount/particle-random-path`: a particle converter fix.
-2. `mount/source-viewmodel`: the viewmodel class rename and viewmodel fixes. Built on 1.
-3. `tf2/core`: the shared TF2 rules: damage, crits, conditions, blasts, teams, HUD, shared guns and melee, and resupply cabinets. Built on 2.
-4. One branch per class, each built on `tf2/core` only: `tf2/scout`, `tf2/soldier`, `tf2/pyro`, `tf2/demoman`, `tf2/heavy`, `tf2/engineer`, `tf2/medic` and `tf2/sniper`. Each has that class's weapons, unlocks and items.
-5. `tf2/spy`: knife, revolvers, Disguise Kit, Invis Watch and Sapper. Built on `tf2/engineer`, since the Sapper needs buildings.
+1. `rework/base`: the fork's fixes, rebased onto upstream main.
+2. `rework/tf2-schema`: weapon stats read from TF2's items_game and weapon scripts.
+3. `rework/tf2-conditions`: one condition system for afterburn, Über, overheal, jars, bleeding, drinks and banners.
+4. `rework/tf2-weapons`: RED and BLU entries for every weapon, item attributes, random crits and damage falloff, and wearables.
+5. `rework/tf2-engineer`: building stats from objects.txt, metal, the Build and Destroy PDAs, the Mini-Sentry, and an inspector team switch.
+6. `rework/tf2-spy`: cloak, disguise, the Disguise Kit and the Spy's watches.
 
 `main` follows upstream.
 
