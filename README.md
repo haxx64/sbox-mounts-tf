@@ -6,14 +6,17 @@ This is an unofficial community project, not affiliated with Valve or Facepunch.
 
 ## Branches
 
-The work is rebuilt on Facepunch's current TF2 mount, as a chain of branches, each built on the one before:
+The work is split into seven pull requests for upstream. Each `pr/` branch is one commit on top of the one before, and the first is on upstream `main`:
 
-1. `rework/base`: the fork's fixes, rebased onto upstream main.
-2. `rework/tf2-schema`: weapon stats read from TF2's items_game and weapon scripts.
-3. `rework/tf2-conditions`: one condition system for afterburn, Über, overheal, jars, bleeding, drinks and banners.
-4. `rework/tf2-weapons`: RED and BLU entries for every weapon, item attributes, random crits and damage falloff, and wearables.
-5. `rework/tf2-engineer`: building stats from objects.txt, metal, the Build and Destroy PDAs, the Mini-Sentry, and an inspector team switch.
-6. `rework/tf2-spy`: cloak, disguise, the Disguise Kit and the Spy's watches.
+1. `pr/1-particles`: a particle converter fix used by the healing beams.
+2. `pr/2-item-schema`: weapon stats read from TF2's items_game attributes.
+3. `pr/3-conditions`: one condition system for afterburn, Über, overheal, jars, bleeding, drinks and banners.
+4. `pr/4-weapons`: RED and BLU entries for every weapon, hit effects from attributes, random crits and damage falloff.
+5. `pr/5-items`: carried-item attributes, blast falloff and wearables.
+6. `pr/6-engineer`: building data from objects.txt, metal, the Build and Destroy PDAs, the Mini-Sentry and an inspector team switch.
+7. `pr/7-spy`: cloak, disguise, the Disguise Kit and the Spy's watches.
+
+The `rework/` branches hold the same work with its full commit history.
 
 `main` follows upstream.
 
