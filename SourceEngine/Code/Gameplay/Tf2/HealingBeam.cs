@@ -19,11 +19,7 @@ sealed class HealingBeam( GameObject owner, bool blue )
 			// The end glow is itself anchored to the patient. Use it as the endpoint for all three trails and the crosses.
 			_target = _effect.Children.FirstOrDefault( x => x.Name == name + (boosted ? "_invulnbright" : "_healing") )
 				?? new GameObject( _effect, true, "Patient" ) { NetworkMode = NetworkMode.Never };
-			foreach ( var path in _effect.GetComponentsInChildren<SourceParticlePathConstraint>() )
-			{
-				path.Start = _effect;
-				path.End = _target;
-			}
+			MountedEffects.SetPathEnds( _effect, _effect, _target );
 		}
 		_effect.WorldTransform = new Transform( origin, direction );
 		_target.WorldPosition = Npcs.CapturePoint( patient );
