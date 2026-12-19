@@ -43,6 +43,7 @@ public sealed partial class Tf2Status
 		if ( Npcs.HealthOf( target ) is not { Health: > 0 } ) return;
 		var player = target.GetComponent<PlayerController>();
 		if ( player.IsValid() && Tf2Teams.ClassOf( player ) == "pyro" ) return;
+		if ( ItemAttributes.HookCarried( target, "afterburn_immunity", 0 ) > 0 ) return;
 		seconds = ItemAttributes.Hook( weapon, "mult_wpn_burntime", seconds );
 		if ( seconds <= 0 ) return;
 		if ( !self._fires.TryGetValue( target, out var fire ) )
@@ -115,9 +116,15 @@ public sealed partial class Tf2Status
 
 	// ---- Healing and ÜberCharge ----
 
-	/// <summary>The most a medigun can heal this character to: 150% of their maximum, rounded down to a multiple of 5.</summary>
-	public static float MaxBuffedHealth( Component.IDamageable health, float boost = MaxBoost ) =>
-		MathF.Floor( health.MaxHealth * boost / 5 ) * 5;
+	/// <summary>
+	/// The most a medigun can heal this character to: 150% of their maximum, rounded down to a multiple of 5. What they
+	/// carry can shrink the extra, such as the Razorback taking it all away (mult_patient_overheal_penalty).
+	/// </summary>
+	public static float MaxBuffedHealth( Component.IDamageable health, float boost = MaxBoost )
+	{
+		var penalty = health is Component part ? ItemAttributes.HookCarried( part.GameObject, "mult_patient_overheal_penalty", 1 ) : 1;
+		return health.MaxHealth + MathF.Floor( health.MaxHealth * (boost - 1) * penalty / 5 ) * 5;
+	}
 
 	/// <summary>Seconds since <paramref name="target"/> last took damage, or a long time if never.</summary>
 	public static float SinceDamaged( GameObject target ) =>

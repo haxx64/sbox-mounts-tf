@@ -45,7 +45,7 @@ public sealed partial class Mount
 	}
 
 	private protected override IEnumerable<EntityDefinition> WeaponDefinitions( IEnumerable<SourceModelWeaponData> scripts ) =>
-		scripts.OfType<WeaponData>().Where( data => data.Item is not null ).SelectMany( data => data.Prefabs() );
+		scripts.OfType<WeaponData>().Where( data => data.Item is not null ).SelectMany( data => data.Prefabs() ).Concat( Wearable.Definitions() );
 }
 
 internal sealed class WeaponData : SourceModelWeaponData
@@ -93,14 +93,14 @@ internal sealed class WeaponData : SourceModelWeaponData
 			"medigun" when item.Name == "quick_fix" => 33.6f,
 			_ => ScriptDamage ?? 0
 		};
-		PlayerDamage = NpcDamage = damage * Attribute( "mult_dmg", item.Damage );
+		PlayerDamage = NpcDamage = damage * Attribute( "mult_dmg", 1 );
 		CycleTime = Arms.ToolType switch
 		{
 			Tool.Wrangler => 0.1f,
 			not null => 0.3f,
-			_ => Math.Max( 0.04f, script.Float( "TimeFireDelay", 0.8f ) * Attribute( "mult_postfiredelay", item.Delay ) )
+			_ => Math.Max( 0.04f, script.Float( "TimeFireDelay", 0.8f ) * Attribute( "mult_postfiredelay", 1 ) )
 		};
-		Bullets = Arms.Round is null ? Scale( script.Integer( "BulletsPerShot", 1 ), Attribute( "mult_bullets_per_shot", item.Pellets ) ) : 1;
+		Bullets = Arms.Round is null ? Scale( script.Integer( "BulletsPerShot", 1 ), Attribute( "mult_bullets_per_shot", 1 ) ) : 1;
 		SmackDelay = script.Float( "SmackDelay", 0.2f );
 		Spread = MathF.Atan( script.Float( "Spread" ) ).RadianToDegree();
 		Spread *= Attribute( "mult_spread_scale", 1 );
@@ -116,7 +116,7 @@ internal sealed class WeaponData : SourceModelWeaponData
 				ClipSize = -1;
 			}
 			else if ( family is "raygun" or "drg_pomson" or "particle_cannon" ) ClipSize = 4;
-			else if ( ClipSize > 0 ) ClipSize = Scale( ClipSize, Attribute( "mult_clipsize", item.Clip ) );
+			else if ( ClipSize > 0 ) ClipSize = Scale( ClipSize, Attribute( "mult_clipsize", 1 ) );
 			DefaultClip = item.Name == "beggars_bazooka" ? reserve : Math.Max( ClipSize, 0 ) + reserve;
 			if ( Arms.Shells && script.Float( "TimeReload" ) is > 0 and var time ) ShellInsertTime = time * Attribute( "mult_reload_time", 1 ) * Attribute( "mult_reload_time_hidden", 1 );
 			if ( family == "raygun" ) ShellInsertTime = 1f / 3;

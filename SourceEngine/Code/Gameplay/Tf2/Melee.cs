@@ -167,7 +167,17 @@ public class Melee : MeleeWeapon
 	protected override void ApplySwing( SceneTraceResult contact, float damage )
 	{
 		if ( IsBackstab && contact.GameObject.GetComponentInParent<IDamageable>() is { } victim )
+		{
+			// The Razorback blocks one backstab, cracking and leaving the Spy unable to attack for 2 seconds (TF2 wiki).
+			if ( Networking.IsHost && Wearable.WornWith( ((Component)victim).GameObject.Root, "set_blockbackstab_once" ) is { Ready: true } shield )
+			{
+				shield.Break( shield.Definition.Hook( "item_meter_charge_rate", 30 ) );
+				SetNextPrimaryFire( 2 );
+				LaunchedRound.Effect( contact.HitPosition, null, "Player.Spy_Shield_Break" );
+				return;
+			}
 			damage = System.Math.Max( damage, victim.Health * 6 );
+		}
 		base.ApplySwing( contact, damage );
 	}
 
