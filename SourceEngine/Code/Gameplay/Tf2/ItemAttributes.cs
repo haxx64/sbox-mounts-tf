@@ -10,7 +10,12 @@ namespace Source1.Tf2;
 internal static class ItemAttributes
 {
 	/// <summary>The schema entry of a TF2 weapon, or null for anything else.</summary>
-	public static ItemDefinition Of( Component item ) => (item as Weapon)?.Setup.Data is WeaponData data ? data.Definition : null;
+	public static ItemDefinition Of( Component item ) => item switch
+	{
+		Wearable wearable => wearable.Definition,
+		Weapon { Setup.Data: WeaponData data } => data.Definition,
+		_ => null
+	};
 
 	/// <summary><paramref name="value"/> changed by the attributes on <paramref name="item"/> itself, such as its mult_dmg.</summary>
 	public static float Hook( Component item, string attributeClass, float value ) => Of( item )?.Hook( attributeClass, value ) ?? value;

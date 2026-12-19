@@ -26,6 +26,9 @@ internal sealed class ItemMovement : GameObjectSystem
 		{
 			var owner = player.GameObject;
 			var speed = ItemAttributes.HookCarried( owner, "mult_player_movespeed", 1 ) * ItemAttributes.HookCarried( owner, "mult_player_movespeed_active", 1 );
+			// Ali Baba's Wee Booties and the Bootlegger only speed up a Demoman who also carries a shield.
+			if ( owner.GetComponent<BaseInventoryComponent>()?.Items.OfType<Shield>().Any() == true )
+				speed = ItemAttributes.HookCarried( owner, "mult_player_movespeed_shieldrequired", speed );
 			var jump = MathF.Sqrt( ItemAttributes.HookCarried( owner, "mod_jump_height_from_weapon", 1, activeOnly: true ) );
 			var conditions = Tf2Status.Of( owner ) != Tf2Cond.None;
 

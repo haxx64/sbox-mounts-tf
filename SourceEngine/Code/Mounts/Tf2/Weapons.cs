@@ -45,7 +45,7 @@ public sealed partial class Mount
 	}
 
 	private protected override IEnumerable<EntityDefinition> WeaponDefinitions( IEnumerable<SourceModelWeaponData> scripts ) =>
-		scripts.OfType<WeaponData>().Where( data => data.Item is not null ).SelectMany( data => data.Prefabs() );
+		scripts.OfType<WeaponData>().Where( data => data.Item is not null ).SelectMany( data => data.Prefabs() ).Concat( Wearable.Definitions() );
 }
 
 internal sealed class WeaponData : SourceModelWeaponData

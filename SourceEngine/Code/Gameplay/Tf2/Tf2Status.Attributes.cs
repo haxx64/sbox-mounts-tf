@@ -94,10 +94,21 @@ public sealed partial class Tf2Status
 	}
 
 	/// <summary>Attributes the holder has while carrying an item, such as the Escape Plan marking its holder for death.</summary>
+	RealTimeUntil _nextRegen;
+
 	void AttributeTick()
 	{
+		// Health regenerates or drains once a second, such as the Cozy Camper's and the Blutsauger's (add_health_regen).
+		var regen = _nextRegen <= 0;
+		if ( regen ) _nextRegen = 1;
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 		{
+			if ( regen && ItemAttributes.HookCarried( player.GameObject, "add_health_regen", 0 ) is var amount and not 0
+				&& Npcs.HealthOf( player.GameObject ) is { Health: > 0 } health )
+			{
+				if ( amount > 0 ) Tf2Hits.HealOwner( player.GameObject, amount );
+				else health.Health = MathF.Max( 1, health.Health + amount );
+			}
 			if ( ItemAttributes.HookCarried( player.GameObject, "self_mark_for_death", 0, activeOnly: true ) > 0 )
 				Add( player.GameObject, Tf2Cond.MarkedForDeath, 0.1f, player.GameObject );
 		}

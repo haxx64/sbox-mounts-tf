@@ -421,7 +421,7 @@ public sealed class LaunchedRound : Projectile
 	internal static void Effect( Vector3 position, string particle, string sound = null )
 	{
 		if ( Application.IsDedicatedServer ) return;
-		MountedEffects.Spawn( particle, new Transform( position ), "tf2" );
+		if ( !string.IsNullOrEmpty( particle ) ) MountedEffects.Spawn( particle, new Transform( position ), "tf2" );
 		if ( Sounds.Sound( sound, "tf2" ) is { } impact ) Sound.Play( impact, position );
 	}
 
