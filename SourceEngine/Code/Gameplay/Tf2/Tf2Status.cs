@@ -337,8 +337,6 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 		DistanceDamage( e, info );
 		Defend( e, info );
 		Resist( e, info );
-		// Carried items such as the Bushwacka and Darwin's Danger Shield change what their carrier takes.
-		e.AcceptedDamage *= Tf2Carried.DamageTakenScale( e.Victim, info, ResistKind( info ) );
 		if ( Has( e.Victim, Tf2Cond.EnergyBuff ) && !SelfInflicted( e, info ) ) e.AcceptedDamage *= EnergyBuffTaken;
 		SoakBonusHealth( e );
 	}
@@ -355,10 +353,10 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 		var crit = Current?.AttackCrit( weapon, dealer, info ) ?? Tf2Damage.Boost( dealer );
 		var attribute = AttributeCrit( e, info, weapon, dealer );
 		if ( attribute > crit ) crit = attribute;
-		if ( crit == Tf2Crit.None && (Has( e.Victim, Tf2Cond.Jarated | Tf2Cond.MarkedForDeath ) || Tf2Carried.TakesMiniCrits( e.Victim )) ) crit = Tf2Crit.Mini;
+		if ( crit == Tf2Crit.None && Has( e.Victim, Tf2Cond.Jarated | Tf2Cond.MarkedForDeath ) ) crit = Tf2Crit.Mini;
 		if ( crit == Tf2Crit.None ) return;
 		// The Bushwacka and Fan O'War crit whenever they would mini-crit; the Cow Mangler only ever mini-crits.
-		if ( crit == Tf2Crit.Mini && (ItemAttributes.Has( weapon, "minicrits_become_crits" ) || Tf2Carried.CritsInsteadOfMiniCrits( dealer )) ) crit = Tf2Crit.Full;
+		if ( crit == Tf2Crit.Mini && ItemAttributes.Has( weapon, "minicrits_become_crits" ) ) crit = Tf2Crit.Full;
 		if ( crit == Tf2Crit.Full && ItemAttributes.Has( weapon, "crits_become_minicrits" ) ) crit = Tf2Crit.Mini;
 		var full = crit == Tf2Crit.Full;
 		e.AcceptedDamage *= full ? Tf2Damage.CritMultiplier : MiniCritScale;
@@ -423,11 +421,9 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 				Tf2Damage.RecordDamage( scorer, e.AcceptedDamage, Tf2Crit.None );
 			if ( hitInfo.Tags.Has( DamageTags.Explosion ) && e.Victim.GetComponent<PlayerController>() is { } launched ) Tf2Blast.Launched( launched );
 		}
-		foreach ( var (effects, _) in Tf2Carried.Of( e.Victim ).ToList() ) effects.OnCarrierHurt( e );
 		var dealer = e.DamageInfo?.Attacker?.GetComponentInParent<PlayerController>()?.GameObject;
 		if ( dealer.IsValid() && dealer.Root != e.Victim.Root )
 		{
-			foreach ( var (effects, _) in Tf2Carried.Of( dealer ).ToList() ) effects.OnCarrierDealtDamage( e );
 			if ( Has( dealer, Tf2Cond.Conched ) ) Tf2Hits.HealOwner( dealer, e.AcceptedDamage * ConchHeal );
 		}
 		// Gas Passer: any hit from an enemy lights the gas.

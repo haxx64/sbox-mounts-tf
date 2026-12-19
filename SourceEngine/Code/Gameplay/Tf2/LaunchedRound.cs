@@ -428,8 +428,17 @@ public sealed class LaunchedRound : Projectile
 	protected override float BlastDamageAt( GameObject target, Vector3 origin, Vector3 center, out Vector3 position )
 	{
 		var amount = base.BlastDamageAt( target, origin, center, out position );
-		// Blast jumping: the Gunboats and the Liberty Launcher cut the damage of your own explosions.
-		if ( amount > 0 && target == Attacker ) amount = ItemAttributes.HookCarried( Attacker, "rocket_jump_dmg_reduction", amount );
+		// TF2's blasts fall to half damage at the edge (TF2 wiki), where the base falls to nothing.
+		var edge = Radius > 0 ? Math.Clamp( origin.Distance( position ) / Radius, 0, 1 ) : 0;
+		if ( amount > 0 && edge < 1 ) amount = amount / (1 - edge) * (1 - 0.5f * edge);
+		if ( amount > 0 && target == Attacker )
+		{
+			// Blast jumping: the Gunboats and the Liberty Launcher cut the damage of your own explosions, the Jumpers take it
+			// all away, and a Soldier already in the air takes 40% less from his own rockets (TF2 wiki).
+			amount = ItemAttributes.HookCarried( Attacker, "rocket_jump_dmg_reduction", amount );
+			if ( ItemAttributes.HookCarried( Attacker, "no_self_blast_dmg", 0 ) > 0 ) amount = 0;
+			if ( _round is Payload.Rocket or Payload.DirectHit && Attacker.GetComponent<PlayerController>() is { IsOnGround: false } ) amount *= 0.6f;
+		}
 		if ( amount > 0 && target != Attacker && Npcs.IsCharacter( target ) )
 		{
 			if ( _round is Payload.Flare or Payload.Spell || (_round == Payload.EnergyBall && _charged) ) Tf2Status.Ignite( target, Attacker, Weapon, 7.5f );
@@ -446,7 +455,10 @@ public sealed class LaunchedRound : Projectile
 		{
 			var offset = Npcs.CapturePoint( Attacker ) - WorldPosition;
 			if ( offset.Length < Radius && !Scene.Trace.Ray( WorldPosition, WorldPosition + offset ).WithTag( "world" ).Run().Hit )
+			{
 				Npcs.Knockback( Attacker, offset.Normal * (1000 * (1 - offset.Length / Radius)) );
+				if ( Attacker.GetComponent<PlayerController>() is { } jumper ) Tf2Blast.Launched( jumper );
+			}
 		}
 		if ( _round == Payload.Sticky && !_resting ) Radius *= 0.85f + 0.15f * (((float)Age - ArmTime) / 2).Clamp( 0, 1 );
 		var effect = normal == default || hitPlayer ? "ExplosionCore_MidAir" : "ExplosionCore_Wall";
