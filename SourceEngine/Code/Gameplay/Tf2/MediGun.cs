@@ -22,9 +22,12 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 	GameObject _chargedMuzzle, _chargeEffect;
 	HealingBeam _beam;
 	SoundHandle _loop, _charged, _boost;
-	bool _healing, _boosted;
+	bool _healing, _boosted, _beamBlue;
 	int _charges;
 	TimeUntil _noTarget;
+
+	/// <summary>The holder's team: a player's when they're on one, a TF2 character's, else the team the weapon was spawned for.</summary>
+	bool Blue => GetComponentInParent<PlayerController>() is { } holder && Tf2Teams.HasTeam( holder ) ? Tf2Teams.IsBlue( holder ) : Holder is Character npc ? npc.Blue : (Setup.Data as WeaponData)?.Blue == true;
 
 	internal override IEnumerable<(string Name, bool Loop)> AdditionalViewSequences => [("fire_on", false), ("fire_loop", true), ("fire_off", false)];
 	internal override bool ShouldPlayIdle => !Firing;
@@ -170,11 +173,7 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 		{
 			StopChargeEffect();
 			_chargedMuzzle = chargedMuzzle;
-			if ( chargedMuzzle.IsValid() )
-			{
-				var team = Holder is Character { Blue: true } ? "blue" : "red";
-				_chargeEffect = MountedEffects.Attach( $"medicgun_invulnstatus_fullcharge_{team}", chargedMuzzle, "tf2" );
-			}
+			if ( chargedMuzzle.IsValid() ) _chargeEffect = MountedEffects.Attach( Blue ? "medicgun_invulnstatus_fullcharge_blue" : "medicgun_invulnstatus_fullcharge_red", chargedMuzzle, "tf2" );
 		}
 		if ( _boosted != (BoostEnds > 0) )
 		{
@@ -227,7 +226,10 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 	void DrawBeam( GameObject muzzle )
 	{
 		if ( !muzzle.IsValid() ) { StopBeam(); return; }
-		_beam ??= new HealingBeam( GameObject, Holder is Character { Blue: true } );
+		var blue = Blue;
+		if ( _beam is not null && _beamBlue != blue ) StopBeam();
+		_beamBlue = blue;
+		_beam ??= new HealingBeam( GameObject, blue );
 		_beam.Update( muzzle.WorldPosition, muzzle.WorldRotation, Patient, _boosted );
 	}
 

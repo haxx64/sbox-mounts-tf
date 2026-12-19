@@ -264,6 +264,7 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 	{
 		if ( !Networking.IsHost || Scene.IsEditor ) return;
 		HealthTick();
+		AttributeTick();
 		foreach ( var (target, timers) in _timers.ToList() )
 		{
 			if ( !target.IsValid() || Npcs.HealthOf( target ) is not { Health: > 0 } )
@@ -337,7 +338,9 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 		// Crit-a-Cola: hurting someone marks the drinker for death.
 		if ( info.Attacker?.GetComponentInParent<PlayerController>()?.GameObject is { } dealer && dealer.Root != e.Victim.Root && Has( dealer, Tf2Cond.CritCola ) )
 			Add( dealer, Tf2Cond.MarkedForDeath, CritColaMark, dealer );
+		AttributeDamage( e, info );
 		MiniCrit( e, info );
+		DistanceDamage( e, info );
 		Defend( e, info );
 		Resist( e, info );
 		if ( Has( e.Victim, Tf2Cond.EnergyBuff ) && !SelfInflicted( e, info ) ) e.AcceptedDamage *= EnergyBuffTaken;
@@ -349,19 +352,22 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 	{
 		if ( info.Tags.Has( Tf2DamageTags.Critical ) || info.Tags.Has( Tf2DamageTags.MiniCritical ) ) return;
 		if ( SelfInflicted( e, info ) ) return;
-		// A crit-boosted attacker's hits crit. Weapons that roll their own crits tag the hit first and skip this.
-		var boost = Tf2Damage.Boost( info.Attacker?.GetComponentInParent<PlayerController>()?.GameObject ?? info.Attacker );
-		if ( boost == Tf2Crit.Full )
-		{
-			e.AcceptedDamage *= Tf2Damage.CritMultiplier;
-			info.Tags.Add( Tf2DamageTags.Critical );
-			Tf2Damage.CritEffect( info.Position, false );
-			return;
-		}
-		if ( boost == Tf2Crit.None && !Has( e.Victim, Tf2Cond.Jarated | Tf2Cond.MarkedForDeath ) ) return;
-		e.AcceptedDamage *= MiniCritScale;
-		info.Tags.Add( Tf2DamageTags.MiniCritical );
-		Tf2Damage.CritEffect( info.Position, true );
+		var dealer = DealerOf( info );
+		var weapon = WeaponOf( info );
+		// A crit-boosted attacker's hits crit, as do some weapons against some targets. Weapons that roll their own crits
+		// tag the hit first and skip this.
+		var crit = Current?.AttackCrit( weapon, dealer, info ) ?? Tf2Damage.Boost( dealer );
+		var attribute = AttributeCrit( e, info, weapon, dealer );
+		if ( attribute > crit ) crit = attribute;
+		if ( crit == Tf2Crit.None && Has( e.Victim, Tf2Cond.Jarated | Tf2Cond.MarkedForDeath ) ) crit = Tf2Crit.Mini;
+		if ( crit == Tf2Crit.None ) return;
+		// The Bushwacka and Fan O'War crit whenever they would mini-crit; the Cow Mangler only ever mini-crits.
+		if ( crit == Tf2Crit.Mini && ItemAttributes.Has( weapon, "minicrits_become_crits" ) ) crit = Tf2Crit.Full;
+		if ( crit == Tf2Crit.Full && ItemAttributes.Has( weapon, "crits_become_minicrits" ) ) crit = Tf2Crit.Mini;
+		var full = crit == Tf2Crit.Full;
+		e.AcceptedDamage *= full ? Tf2Damage.CritMultiplier : MiniCritScale;
+		info.Tags.Add( full ? Tf2DamageTags.Critical : Tf2DamageTags.MiniCritical );
+		Tf2Damage.CritEffect( info.Position, !full );
 	}
 
 	/// <summary>The Battalion's Backup takes the crit off a hit, then resists what's left.</summary>
@@ -413,6 +419,14 @@ public sealed partial class Tf2Status : GameObjectSystem<Tf2Status>, Component.I
 	{
 		if ( !Networking.IsHost || !e.Victim.IsValid() || e.AcceptedDamage <= 0 ) return;
 		_lastHurt[e.Victim] = 0;
+		if ( e.DamageInfo is { } hitInfo )
+		{
+			AttributeOnHit( e, hitInfo );
+			// Random crit chances grow with recent damage that wasn't a crit.
+			if ( !hitInfo.Tags.Has( Tf2DamageTags.Critical ) && !hitInfo.Tags.Has( Tf2DamageTags.MiniCritical ) && DealerOf( hitInfo ) is { } scorer && scorer.Root != e.Victim.Root )
+				Tf2Damage.RecordDamage( scorer, e.AcceptedDamage, Tf2Crit.None );
+			if ( hitInfo.Tags.Has( DamageTags.Explosion ) && e.Victim.GetComponent<PlayerController>() is { } launched ) Tf2Blast.Launched( launched );
+		}
 		var dealer = e.DamageInfo?.Attacker?.GetComponentInParent<PlayerController>()?.GameObject;
 		if ( dealer.IsValid() && dealer.Root != e.Victim.Root )
 		{

@@ -50,30 +50,42 @@ internal static class ItemAttributes
 			cache.Signature = signature;
 			cache.Values.Clear();
 		}
-		// Cached as the factor or offset from a base of 1 or 0, so callers can pass any base value.
-		var additive = IsAdditive( attributeClass );
+		// Cached as the factor, offset or flags from a base of 1 or 0, so callers can pass any base value.
+		// A Set class starts at NaN, which stays NaN until an item sets it.
+		var format = FormatOf( attributeClass );
 		activeOnly |= attributeClass.EndsWith( "_active", StringComparison.Ordinal );
 		var key = activeOnly ? attributeClass + "@active" : attributeClass;
 		if ( !cache.Values.TryGetValue( key, out var combined ) )
 		{
-			combined = additive ? 0 : 1;
+			combined = format switch { AttributeFormat.Multiply => 1, AttributeFormat.Set => float.NaN, _ => 0 };
 			foreach ( var item in inventory.Items )
-				if ( !activeOnly || item == inventory.ActiveItem ) combined = Of( item )?.Hook( attributeClass, combined ) ?? combined;
+			{
+				// Items with provide_on_active, such as the Equalizer, only count while they're out.
+				var definition = Of( item );
+				if ( definition is null || (activeOnly || definition.Has( "provide_on_active" )) && item != inventory.ActiveItem ) continue;
+				combined = definition.Hook( attributeClass, combined );
+			}
 			cache.Values[key] = combined;
 		}
-		return additive ? value + combined : value * combined;
+		return format switch
+		{
+			AttributeFormat.Add => value + combined,
+			AttributeFormat.Or => (int)value | (int)combined,
+			AttributeFormat.Set => float.IsNaN( combined ) ? value : combined,
+			_ => value * combined
+		};
 	}
 
-	/// <summary>Whether a class adds rather than multiplies, judged from the first schema attribute using it.</summary>
-	static bool IsAdditive( string attributeClass )
+	/// <summary>How a class combines, judged from the first schema attribute using it.</summary>
+	static AttributeFormat FormatOf( string attributeClass )
 	{
 		lock ( _formats )
 		{
 			if ( _formats.TryGetValue( attributeClass, out var known ) ) return known;
 			var format = ItemSchema.All.SelectMany( x => x.Attributes ).FirstOrDefault( x => x.Class == attributeClass ).Format;
-			return _formats[attributeClass] = format is AttributeFormat.Add or AttributeFormat.Or;
+			return _formats[attributeClass] = format;
 		}
 	}
 
-	static readonly Dictionary<string, bool> _formats = new();
+	static readonly Dictionary<string, AttributeFormat> _formats = new();
 }

@@ -177,7 +177,7 @@ public static class Tf2Blast
 	sealed class LaunchedAt { public float Time; }
 	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlayerController, LaunchedAt> _launched = new();
 
-	static void Launched( PlayerController player ) => _launched.GetOrCreateValue( player ).Time = Time.Now;
+	internal static void Launched( PlayerController player ) => _launched.GetOrCreateValue( player ).Time = Time.Now;
 
 	/// <summary>
 	/// Whether a blast or knockback has thrown the player into the air and they haven't landed since, as for the Market

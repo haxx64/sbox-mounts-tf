@@ -380,7 +380,6 @@ public sealed class LaunchedRound : Projectile
 		};
 		PlayImpact( tr, sound, surfaceSound: _round == Payload.Syringe );
 		if ( !DamageVictim( tr, [DamageTags.Bullet], hitboxTags: _round == Payload.Arrow ) || !actor.IsValid() ) return;
-		if ( _item == "blutsauger" ) Heal( Attacker, 3 );
 		if ( _round is Payload.Cleaver or Payload.Ornament ) Tf2Status.Add( actor, Tf2Cond.Bleeding, Tf2Status.BleedTime, Attacker, Weapon );
 	}
 

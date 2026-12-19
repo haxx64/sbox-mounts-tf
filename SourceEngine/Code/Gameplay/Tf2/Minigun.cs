@@ -25,7 +25,7 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 	[Property] public string Prefix { get; set; } = "";
 	[Property] public string SoundSet { get; set; } = "Weapon_Minigun";
 	string Variant => (Setup.Data as WeaponData)?.Item?.Name;
-	bool SpunUp => State is SpinState.Spinning or SpinState.Firing;
+	internal bool SpunUp => State is SpinState.Spinning or SpinState.Firing;
 	internal bool Deployed => State != SpinState.Idle;
 	internal void ReleaseTrigger() => State = SpinState.Idle;
 
@@ -85,20 +85,9 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 		return TraceVolley( count, spread * elapsed.Remap( 0, 1, 1.5f, 1 ), damage, 1 );
 	}
 
-	void IDamageable.IEvents.OnDamaging( IDamageable.DamageEvent hit )
-	{
-		if ( !Networking.IsHost || !IsActive ) return;
-		if ( Variant == "huo_long_heater" && hit.DamageInfo.Weapon == GameObject && hit.DamageInfo.Tags.Has( DamageTags.Bullet )
-			&& Tf2Status.IsBurning( hit.Victim ) )
-			hit.AcceptedDamage *= 1.25f;
-		if ( SpunUp && hit.Victim == Attacker && Variant is ("natascha" or "brass_beast")
-			&& Npcs.HealthOf( Attacker ) is { } health && health.Health < health.MaxHealth * 0.5f )
-			hit.AcceptedDamage *= 0.8f;
-	}
-
 	void IDamageable.IEvents.OnDamaged( IDamageable.DamageEvent hit )
 	{
-		if ( !Networking.IsHost || hit.DamageInfo.Weapon != GameObject || hit.AcceptedDamage <= 0 || Variant != "natascha" ) return;
+		if ( !Networking.IsHost || hit.DamageInfo.Weapon != GameObject || hit.AcceptedDamage <= 0 || !ItemAttributes.Has( this, "mult_onhit_enemyspeed" ) ) return;
 		if ( hit.Victim.GetComponent<PlayerController>() is not { } player ) return;
 		var slow = player.GetComponent<NataschaSlow>();
 		if ( !slow.IsValid() )

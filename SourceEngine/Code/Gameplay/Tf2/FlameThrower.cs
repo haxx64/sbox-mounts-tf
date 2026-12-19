@@ -68,18 +68,17 @@ public sealed class FlameThrower : Gun, Component.IDamageable.IEvents
 			var passThrough = Npcs.IsCharacter( victim.GameObject );
 			if ( passThrough ) _hitting = 0.2f;
 			trace = trace.IgnoreGameObjectHierarchy( victim.GameObject );
-			ShootBullet( hit, Ballistics.Damage * PrimaryDelay, 0, [DamageTags.Burn], hitboxTags: false );
+			// The Backburner crits from behind and the Phlogistinator while its rage lasts. Tagged so no other crit stacks on it.
+			var critical = passThrough && (CritsUntil > 0 || ItemAttributes.Has( this, "set_flamethrower_back_crit" ) && FromBehind( victim.GameObject ));
+			ShootBullet( hit, Ballistics.Damage * PrimaryDelay * (critical ? Tf2Damage.CritMultiplier : 1), 0,
+				critical ? [DamageTags.Burn, Tf2DamageTags.Critical] : [DamageTags.Burn], hitboxTags: false );
+			if ( critical ) Tf2Damage.CritEffect( hit.HitPosition, false );
 			if ( !passThrough ) break;
 			hit = trace.Run();
 		}
 	}
 
-	void IDamageable.IEvents.OnDamaging( IDamageable.DamageEvent hit )
-	{
-		if ( hit.DamageInfo.Weapon != GameObject || hit.DamageInfo.Tags.Has( "afterburn" ) || !Npcs.IsCharacter( hit.Victim ) ) return;
-		var behind = Variant == "backburner" && hit.Victim.WorldRotation.Forward.Dot( (hit.Victim.WorldPosition - Attacker.WorldPosition).Normal ) > 0.8f;
-		if ( behind || CritsUntil > 0 ) hit.AcceptedDamage *= 3;
-	}
+	bool FromBehind( GameObject victim ) => victim.WorldRotation.Forward.Dot( (victim.WorldPosition - Attacker.WorldPosition).Normal ) > 0.8f;
 
 	void IDamageable.IEvents.OnDamaged( IDamageable.DamageEvent hit )
 	{
