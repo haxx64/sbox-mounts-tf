@@ -13,6 +13,7 @@ internal static class ItemAttributes
 	public static ItemDefinition Of( Component item ) => item switch
 	{
 		Wearable wearable => wearable.Definition,
+		SpyWatch watch => watch.Definition,
 		Weapon { Setup.Data: WeaponData data } => data.Definition,
 		_ => null
 	};

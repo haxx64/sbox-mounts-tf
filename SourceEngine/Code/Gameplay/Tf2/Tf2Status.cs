@@ -58,6 +58,12 @@ public enum Tf2Cond
 	EnergyBuff = 1 << 23,
 	/// <summary>Extra health on top of the maximum, such as the Dalokohs Bar's: see <see cref="Tf2Status.AddBonusHealth"/>.</summary>
 	BonusHealth = 1 << 24,
+	/// <summary>A Spy with the cloak on, which may still be fading in or out (see <see cref="Tf2SpyState.Invisibility"/>).</summary>
+	Cloaked = 1 << 25,
+	/// <summary>A Spy in disguise (see <see cref="Tf2SpyState.DisguiseClass"/>).</summary>
+	Disguised = 1 << 26,
+	/// <summary>A Spy who just feigned death with the Dead Ringer: takes less damage while it lasts.</summary>
+	FeignDeath = 1 << 27,
 }
 
 /// <summary>

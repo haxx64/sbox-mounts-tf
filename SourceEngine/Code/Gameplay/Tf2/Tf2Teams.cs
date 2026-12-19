@@ -14,8 +14,12 @@ public sealed class Tf2SpyState : Component
 	[Sync( SyncFlags.FromHost )] public Guid Player { get; set; }
 	/// <summary>The Invis Watch's meter, 0 to 100.</summary>
 	[Sync( SyncFlags.FromHost )] public float CloakMeter { get; set; } = 100;
-	/// <summary>Whether the Spy has the cloak on (it may still be fading in or out).</summary>
-	[Sync( SyncFlags.FromHost )] public bool Cloaked { get; set; }
+	PlayerController _player;
+	/// <summary>The player this belongs to, if they're in the scene.</summary>
+	public PlayerController Owner => _player.IsValid() && Tf2Teams.IdOf( _player ) == Player ? _player
+		: _player = Scene.GetAllComponents<PlayerController>().FirstOrDefault( x => Tf2Teams.IdOf( x ) == Player );
+	/// <summary>Whether the Spy has the cloak on (it may still be fading in or out): the <see cref="Tf2Cond.Cloaked"/> condition.</summary>
+	public bool Cloaked => Owner is { } player && Tf2Status.Has( player.GameObject, Tf2Cond.Cloaked );
 	/// <summary>How invisible the Spy is, 0 to 1.</summary>
 	[Sync( SyncFlags.FromHost )] public float Invisibility { get; set; }
 	/// <summary>The class others see the Spy as, or empty when undisguised.</summary>
