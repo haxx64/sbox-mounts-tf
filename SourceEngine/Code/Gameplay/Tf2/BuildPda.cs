@@ -80,6 +80,7 @@ public sealed class BuildPda : Weapon, ITf2HeldWeapon
 	/// </summary>
 	/// <summary>Metal the Rescue Ranger's long-range pickup costs.</summary>
 	public const int LongRangePickupCost = 100;
+	static int PickupCost( PlayerController player ) => ItemAttributes.HookCarried( player.GameObject, "building_teleporting_pickup", 0, activeOnly: true ) is var cost and > 0 ? (int)cost : LongRangePickupCost;
 
 	[Rpc.Host]
 	public static void RequestPickup( GameObject building ) => Pickup( building, false );
@@ -96,14 +97,14 @@ public sealed class BuildPda : Weapon, ITf2HeldWeapon
 			Rpc.Caller is null || Rpc.Caller == Connection.Local ? !x.IsProxy : x.Network.Owner == Rpc.Caller );
 		if ( !player.IsValid() || building.GetComponent<BuiltBy>()?.Player != Tf2Teams.IdOf( player ) ) return;
 		if ( !longRange && player.EyeTransform.Position.Distance( building.WorldPosition ) > 200 || IsCarrying( player ) ) return;
-		if ( longRange && (EngineerMetal.Get( player.GameObject ) < LongRangePickupCost
+		if ( longRange && (EngineerMetal.Get( player.GameObject ) < PickupCost( player )
 			|| ItemAttributes.HookCarried( player.GameObject, "building_teleporting_pickup", 0, activeOnly: true ) <= 0) ) return;
 		var inventory = player.GameObject.GetComponent<BaseInventoryComponent>();
 		if ( inventory?.Items.OfType<BuildPda>().FirstOrDefault() is not { } pda ) return;
 		building.Enabled = false;
 		pda.Carried = building;
 		pda._choice = KindOf( building );
-		if ( longRange ) EngineerMetal.Take( player.GameObject, LongRangePickupCost );
+		if ( longRange ) EngineerMetal.Take( player.GameObject, PickupCost( player ) );
 		inventory.Switch( pda, true );
 		pda.StartCarrying();
 	}

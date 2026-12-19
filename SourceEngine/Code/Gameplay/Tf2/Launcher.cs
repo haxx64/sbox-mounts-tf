@@ -251,7 +251,10 @@ public class Launcher : Gun
 		LaunchedRound.Fire( bat, ray, ball, 15, 0 );
 
 	bool HasAlternate => Round is Payload.Sticky or Payload.EnergyBall or Payload.Fireball || Variant is "detonator" or "short_circuit"
-		|| (Round == Payload.Arrow && _charging.HasValue);
+		|| (Round == Payload.Arrow && _charging.HasValue) || RangedPickup;
+
+	/// <summary>The Rescue Ranger's attack2 picks up its Engineer's building from any distance in sight, for metal.</summary>
+	bool RangedPickup => ItemAttributes.Has( this, "building_teleporting_pickup" );
 
 	protected override bool WantsSecondaryAttack() => HasAlternate && base.WantsSecondaryAttack();
 	public override bool HasSecondaryAmmo() => Round switch
@@ -266,6 +269,13 @@ public class Launcher : Gun
 
 	public override void SecondaryAttack()
 	{
+		if ( RangedPickup )
+		{
+			SetNextSecondaryFire( 0.5f );
+			var tr = Scene.Trace.Ray( AimRay, 8192 ).IgnoreGameObjectHierarchy( GameObject.Root ).WithoutTags( "trigger" ).Run();
+			if ( tr.GameObject?.GetComponentInParent<Building>() is { } building ) BuildPda.RequestLongRangePickup( building.GameObject );
+			return;
+		}
 		if ( Round == Payload.Arrow )
 		{
 			StopCharging();
