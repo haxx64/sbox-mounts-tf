@@ -58,7 +58,12 @@ internal static class ItemAttributes
 		{
 			combined = additive ? 0 : 1;
 			foreach ( var item in inventory.Items )
-				if ( !activeOnly || item == inventory.ActiveItem ) combined = Of( item )?.Hook( attributeClass, combined ) ?? combined;
+			{
+				// Items with provide_on_active, such as the Equalizer, only count while they're out.
+				var definition = Of( item );
+				if ( definition is null || (activeOnly || definition.Has( "provide_on_active" )) && item != inventory.ActiveItem ) continue;
+				combined = definition.Hook( attributeClass, combined );
+			}
 			cache.Values[key] = combined;
 		}
 		return additive ? value + combined : value * combined;

@@ -80,6 +80,7 @@ internal static class ItemSchema
 	{
 		["sapper"] = "tf_weapon_builder_spy",
 		["panic_attack"] = "panic_attack_shotgun",
+		["huo_long_heater"] = "huo_long_heatmaker",
 		["claidheamh_mor"] = "claidheamohmor",
 	};
 

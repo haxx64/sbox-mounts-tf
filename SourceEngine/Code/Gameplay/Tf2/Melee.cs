@@ -1,7 +1,7 @@
 namespace Source1.Tf2;
 
 [Category( "Team Fortress 2" )]
-public class Melee : MeleeWeapon, Component.IDamageable.IEvents
+public class Melee : MeleeWeapon
 {
 	[Property] public string Prefix { get; set; } = "";
 	[Property] public float SmackDelay { get; set; } = 0.2f;
@@ -162,58 +162,7 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 	{
 		if ( IsKnife && CanBackstab( AimRay, contact ) && contact.GameObject.GetComponentInParent<IDamageable>() is { } victim )
 			damage = System.Math.Max( damage, victim.Health * 6 );
-		if ( Variant == "shahanshah" && Npcs.HealthOf( Attacker ) is { } owner )
-			damage *= owner.Health < owner.MaxHealth * 0.5f ? 1.25f : 0.75f;
-		if ( Variant is "homewrecker" or "maul" )
-			damage *= contact.GameObject.GetComponentInParent<Building>().IsValid() ? 2 : 0.75f;
 		base.ApplySwing( contact, damage );
-	}
-
-	void IDamageable.IEvents.OnDamaging( IDamageable.DamageEvent hit )
-	{
-		if ( !Networking.IsHost || !IsActive ) return;
-		if ( Variant == "fists_of_steel" && hit.Victim == Attacker )
-			hit.AcceptedDamage *= hit.DamageInfo.Tags.Has( DamageTags.Melee ) ? 2 : 0.6f;
-		if ( hit.DamageInfo.Weapon != GameObject || !hit.DamageInfo.Tags.Has( DamageTags.Melee ) ) return;
-		if ( Variant is ("axtinguisher" or "postal_pummeler" or "sun_on_a_stick") && Tf2Status.IsBurning( hit.Victim ) )
-		{
-			hit.AcceptedDamage *= Variant == "sun_on_a_stick" ? 3 : 1.35f;
-			LaunchedRound.Effect( hit.DamageInfo.Position, "crit_text", "TFPlayer.CritHit" );
-		}
-	}
-
-	void IDamageable.IEvents.OnDamaged( IDamageable.DamageEvent hit )
-	{
-		if ( !Networking.IsHost || hit.AcceptedDamage <= 0 || hit.DamageInfo.Weapon != GameObject
-			|| !hit.DamageInfo.Tags.Has( DamageTags.Melee ) || !Npcs.IsCharacter( hit.Victim ) ) return;
-		switch ( Variant )
-		{
-			case "sharpened_volcano_fragment":
-				Tf2Status.Ignite( hit.Victim, hit.Instigator, this, 10 );
-				break;
-			case "postal_pummeler" or "axtinguisher":
-				Tf2Status.Extinguish( hit.Victim );
-				break;
-			case "tribalmans_shiv" or "southern_hospitality" or "boston_basher" or "three_rune_blade":
-				Tf2Status.Add( hit.Victim, Tf2Cond.Bleeding, Tf2Status.BleedTime, hit.Instigator, this );
-				break;
-		}
-	}
-
-	void IDamageable.IEvents.OnDied( IDamageable.DeathEvent death )
-	{
-		if ( !Networking.IsHost || death.DamageInfo.Weapon != GameObject || death.Victim == death.Instigator
-			|| !death.DamageInfo.Tags.Has( DamageTags.Melee ) || !Npcs.IsCharacter( death.Victim ) ) return;
-		if ( Npcs.HealthOf( death.Instigator ) is not { Health: > 0 } owner ) return;
-		var heal = Variant switch
-		{
-			"powerjack" => 25,
-			"warriors_spirit" => 50,
-			"half_zatoichi" => owner.MaxHealth * 0.5f,
-			_ => 0
-		};
-		if ( heal > 0 && owner.Health < owner.MaxHealth )
-			owner.Health = System.Math.Min( owner.MaxHealth, owner.Health + heal );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
