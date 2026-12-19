@@ -68,6 +68,16 @@ public static class Tf2Teams
 		set => _rules = value;
 	}
 
+	/// <summary>The suffix of a BLU spawn-menu entry: <c>directhit</c> is RED, <c>directhit_blu</c> BLU.</summary>
+	public const string BlueSuffix = "_blu";
+
+	/// <summary>Splits a weapon or building entity name into the item it is and whether it's the BLU entry.</summary>
+	public static (string Name, bool Blue) SplitVariant( string name ) =>
+		name is not null && name.EndsWith( BlueSuffix, StringComparison.OrdinalIgnoreCase ) ? (name[..^BlueSuffix.Length], true) : (name, false);
+
+	/// <summary>The spawn-menu entity name of <paramref name="name"/> for a team.</summary>
+	public static string VariantName( string name, bool blue ) => blue ? name + BlueSuffix : name;
+
 	public static Tf2Team TeamOf( PlayerController player ) => player.IsValid() ? Rules.TeamOf( player ) : Tf2Team.None;
 
 	public static bool HasTeam( PlayerController player ) => TeamOf( player ) != Tf2Team.None;
@@ -152,5 +162,24 @@ public sealed class Tf2PlayerCleanup : GameObjectSystem<Tf2PlayerCleanup>
 			metal.GameObject.Destroy();
 		foreach ( var spy in Scene.GetAllComponents<Tf2SpyState>().Where( x => Gone( x.Player ) ).ToList() )
 			spy.GameObject.Destroy();
+	}
+}
+
+/// <summary>
+/// Shows a weapon in its team's colours: skin 0 is RED and skin 1 BLU on TF2's class arms and team-coloured items. The
+/// spawn-menu entry sets the default; once the holder picks a team, it follows theirs.
+/// </summary>
+[Hide]
+public sealed class TeamSkin : Component
+{
+	[Property] public bool Blue { get; set; }
+
+	protected override void OnUpdate()
+	{
+		var player = GetComponentInParent<PlayerController>();
+		var blue = Tf2Teams.HasTeam( player ) ? Tf2Teams.IsBlue( player ) : Blue;
+		var group = blue ? "Skin 1" : "Skin 0";
+		foreach ( var renderer in GetComponentsInChildren<SkinnedModelRenderer>( true ) )
+			if ( renderer.Model is { MaterialGroupCount: > 1 } && renderer.MaterialGroup != group ) renderer.MaterialGroup = group;
 	}
 }

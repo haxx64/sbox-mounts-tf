@@ -32,10 +32,15 @@ public sealed partial class Mount
 		var script = new VmtParameters( root.Values, path );
 		foreach ( var item in items )
 		{
-			var data = (WeaponData)ReadWeaponScript( root, path, skill );
-			data.ClassName = WeaponScriptClass( item.Name );
-			data.Configure( family, item, script );
-			yield return ($"scripts/{data.ClassName}{Path.GetExtension( path )}", "weapon", data);
+			// RED and BLU are separate spawn-menu entries, so each needs a script under its own entity name.
+			foreach ( var blue in new[] { false, true } )
+			{
+				var data = (WeaponData)ReadWeaponScript( root, path, skill );
+				data.ClassName = WeaponScriptClass( Tf2Teams.VariantName( item.Name, blue ) );
+				data.Blue = blue;
+				data.Configure( family, item, script );
+				yield return ($"scripts/{data.ClassName}{Path.GetExtension( path )}", "weapon", data);
+			}
 		}
 	}
 
@@ -46,6 +51,8 @@ public sealed partial class Mount
 internal sealed class WeaponData : SourceModelWeaponData
 {
 	internal Item Item { get; private set; }
+	/// <summary>Whether this is the BLU spawn-menu entry of <see cref="Item"/>.</summary>
+	internal bool Blue;
 	/// <summary>The item's entry in TF2's item schema, whose attributes set its stats.</summary>
 	internal ItemDefinition Definition { get; private set; }
 	Loadout Arms;
@@ -252,9 +259,10 @@ internal sealed class WeaponData : SourceModelWeaponData
 	}
 
 	IEnumerable<EntityDefinition> Set<T>( WeaponBucket bucket, Action<T> configure = null ) where T : Weapon, new() =>
-		EntityPrefab.WeaponSet<T>( "tf2", bucket, Item.Name, Item.Title, WorldModel, ViewModel, w =>
+		EntityPrefab.WeaponSet<T>( "tf2", bucket, Tf2Teams.VariantName( Item.Name, Blue ), $"{Item.Title} ({(Blue ? "BLU" : "RED")})", WorldModel, ViewModel, w =>
 		{
 			w.DisplayName = Item.Title;
+			w.GameObject.AddComponent<TeamSkin>().Blue = Blue;
 			w.HoldType = Arms.Hold;
 			// The stock fist and Gunslinger assets contain an entire pair of first-person arms.
 			if ( Item.Name is "fists" or "gunslinger" ) w.WorldModelPrefab = null;
@@ -276,6 +284,7 @@ internal sealed class WeaponData : SourceModelWeaponData
 		}, view =>
 		{
 			Arms.Configure( view, Item.Name );
+			view.GameObject.AddComponent<TeamSkin>().Blue = Blue;
 			view.MuzzleAttachment = Item.Name == "iron_curtain" ? "muzzle_firstperson" : "muzzle";
 			view.ShellAttachment = "eject_brass";
 			// The standard reload role is for other players. Our arms supply timed first-person sounds.
