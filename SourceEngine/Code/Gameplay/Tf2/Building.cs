@@ -5,7 +5,7 @@ using Sandbox.ModelEditor.Nodes;
 namespace Source1.Tf2;
 
 /// <summary>Shared construction, upgrades, team damage and maintenance for Engineer buildings.</summary>
-public abstract partial class Building : Component, Component.IDamageable, Component.IPressable
+public abstract partial class Building : Component, Component.IDamageable, Component.IPressable, ITf2Building
 {
 	protected Connection Builder { get; private set; }
 

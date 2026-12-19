@@ -136,7 +136,7 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 		if ( Boost == MedicBoost.Resistance && overhealed ) amount *= 0.34f;
 		var maximum = health.MaxHealth * (Boost == MedicBoost.Healing ? 1.25f : 1.5f);
 		if ( health.Health < maximum ) health.Health = System.Math.Min( health.Health + amount, maximum );
-		if ( health.Health > health.MaxHealth ) Patient.GetOrAddComponent<Overheal>().Refresh();
+		if ( health.Health > health.MaxHealth ) Tf2Status.Healed( Patient );
 	}
 
 	bool Connected( Vector3 origin )
@@ -264,25 +264,6 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 		_boost?.Stop();
 		StopChargeEffect();
 		StopBeam();
-	}
-}
-
-/// <summary>Excess health drains after the last beam disconnects, even if the Medic switches weapons.</summary>
-[Hide]
-public sealed class Overheal : Component
-{
-	TimeUntil _decay;
-	internal void Refresh() => _decay = 0.1f;
-
-	protected override void OnFixedUpdate()
-	{
-		if ( !Networking.IsHost || _decay > 0 ) return;
-		if ( Npcs.HealthOf( GameObject ) is not { } health || health.Health <= health.MaxHealth )
-		{
-			Destroy();
-			return;
-		}
-		health.Health = System.Math.Max( health.MaxHealth, health.Health - health.MaxHealth * Time.Delta / 30 );
 	}
 }
 

@@ -84,7 +84,7 @@ public sealed class FlameThrower : Gun, Component.IDamageable.IEvents
 		if ( Variant == "phlogistinator" && CritsUntil <= 0 )
 			Rage = System.Math.Min( 1, Rage + hit.AcceptedDamage / 300 );
 		if ( !hit.DamageInfo.Tags.Has( "afterburn" ) )
-			Afterburn.Ignite( hit.Victim, this, 4, Variant == "degreaser" ? 1 : 4 );
+			Tf2Status.Ignite( hit.Victim, Holder?.GameObject, this, 4 );
 	}
 
 	public override bool CanSecondaryAttack() => !IsDeploying && NextSecondaryFire <= 0

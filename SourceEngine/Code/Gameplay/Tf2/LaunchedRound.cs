@@ -321,10 +321,10 @@ public sealed class LaunchedRound : Projectile
 		var fireball = _round == Payload.Fireball;
 		if ( actor.IsValid() )
 		{
-			var burning = actor.GetComponent<Afterburn>()?.Burning == true;
+			var burning = Tf2Status.IsBurning( actor );
 			var bonus = !burning || _item == "manmelter" ? 1 : _item is "detonator" or "scorch_shot" ? 1.35f : 3;
 			BaseCombatWeapon.ShootBullet( tr, Damage * bonus, 0, Attacker, Weapon.IsValid() ? Weapon.GameObject : GameObject, [DamageTags.Burn], hitboxTags: false );
-			Afterburn.Ignite( actor, Weapon, fireball ? 2 : 7.5f );
+			Tf2Status.Ignite( actor, Attacker, Weapon, fireball ? 2 : 7.5f );
 			if ( _item == "scorch_shot" )
 			{
 				Npcs.Knockback( actor, Velocity.Normal.WithZ( 1 ) * (burning ? 400 : 100) );
@@ -368,7 +368,7 @@ public sealed class LaunchedRound : Projectile
 		PlayImpact( tr, sound, surfaceSound: _round == Payload.Syringe );
 		if ( !DamageVictim( tr, [DamageTags.Bullet], hitboxTags: _round == Payload.Arrow ) || !actor.IsValid() ) return;
 		if ( _item == "blutsauger" ) Heal( Attacker, 3 );
-		if ( _round is Payload.Cleaver or Payload.Ornament ) actor.GetOrAddComponent<Bleeding>().StartBleeding( Attacker, Weapon );
+		if ( _round is Payload.Cleaver or Payload.Ornament ) Tf2Status.Add( actor, Tf2Cond.Bleeding, Tf2Status.BleedTime, Attacker, Weapon );
 	}
 
 	static bool Heal( GameObject actor, float amount )
@@ -433,7 +433,7 @@ public sealed class LaunchedRound : Projectile
 		if ( amount > 0 && target == Attacker ) amount = ItemAttributes.HookCarried( Attacker, "rocket_jump_dmg_reduction", amount );
 		if ( amount > 0 && target != Attacker && Npcs.IsCharacter( target ) )
 		{
-			if ( _round is Payload.Flare or Payload.Spell || (_round == Payload.EnergyBall && _charged) ) Afterburn.Ignite( target, Weapon, 7.5f );
+			if ( _round is Payload.Flare or Payload.Spell || (_round == Payload.EnergyBall && _charged) ) Tf2Status.Ignite( target, Attacker, Weapon, 7.5f );
 			if ( ItemAttributes.Has( Weapon, "add_health_on_radius_damage" ) ) _healing += amount;
 		}
 		return amount;
