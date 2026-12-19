@@ -6,11 +6,15 @@ This is an unofficial community project, not affiliated with Valve or Facepunch.
 
 ## Branches
 
-The work is split into seven pull requests for upstream. Each `pr/` branch is one commit on top of the one before, and the first is on upstream `main`:
+The work is split into ten pull requests for upstream. Each `pr/` branch is one commit on top of the one before, and the first is on upstream `main`:
 
 1. `pr/1-particles`: a particle converter fix used by the healing beams.
 2. `pr/2-item-schema`: weapon stats read from TF2's items_game attributes.
-3. `pr/3-conditions`: one condition system for afterburn, Über, overheal, jars, bleeding, drinks and banners.
+3. The condition system, in four parts:
+   - `pr/3a-teams`: team and rules hooks a game mode can replace, and TF2 class bodies.
+   - `pr/3b-damage`: TF2's damage rules: ramp-up, falloff, crits and random crit rolls.
+   - `pr/3c-conditions`: one condition system for afterburn, Über, overheal, jars, bleeding, drinks and banners.
+   - `pr/3d-condition-weapons`: existing weapons moved onto the condition system, and one shared blast.
 4. `pr/4-weapons`: RED and BLU entries for every weapon, hit effects from attributes, random crits and damage falloff.
 5. `pr/5-items`: carried-item attributes, blast falloff and wearables.
 6. `pr/6-engineer`: building data from objects.txt, metal, the Build and Destroy PDAs, the Mini-Sentry and an inspector team switch.
