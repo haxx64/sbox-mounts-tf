@@ -80,8 +80,9 @@ public static partial class Tf2Damage
 		return rolled == Tf2Crit.None ? Boost( attacker ) : rolled;
 	}
 
-	/// <summary>The crit <paramref name="attacker"/>'s conditions give every hit. None until conditions exist.</summary>
-	public static Tf2Crit Boost( GameObject attacker ) => Tf2Crit.None;
+	/// <summary>The crit <paramref name="attacker"/>'s conditions give every hit: Kritzkrieg crits or the Buff Banner's mini-crits.</summary>
+	public static Tf2Crit Boost( GameObject attacker ) =>
+		Tf2Status.Has( attacker, Tf2Cond.CritBoosted ) ? Tf2Crit.Full : Tf2Status.Has( attacker, Tf2Cond.MiniCritBoosted | Tf2Cond.CritCola | Tf2Cond.EnergyBuff ) ? Tf2Crit.Mini : Tf2Crit.None;
 
 	static Tf2Crit Roll( GameObject attacker, Tf2WeaponProfile profile )
 	{

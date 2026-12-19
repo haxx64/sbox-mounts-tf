@@ -25,9 +25,10 @@ public sealed class Tf2SpyState : Component
 	/// <summary>Whether the player may use the Spy's tools: a Spy, or anyone at all when the rules give out no classes.</summary>
 	public static bool IsSpy( PlayerController player ) => player.IsValid() && Tf2Teams.ClassOf( player ) is null or "spy";
 
-	/// <summary>Whether this player's weapons are held back: a Spy who is cloaked or still fading.</summary>
+	/// <summary>Whether this player's weapons are held back: a Spy who is cloaked or still fading, or a Scout under Bonk!.</summary>
 	public static bool BlocksAttack( PlayerController player ) =>
-		IsSpy( player ) && Tf2Teams.Of( player ) is { } state && (state.Cloaked || state.Invisibility > 0);
+		player.IsValid() && Tf2Status.Has( player.GameObject, Tf2Cond.Bonked )
+		|| IsSpy( player ) && Tf2Teams.Of( player ) is { } state && (state.Cloaked || state.Invisibility > 0);
 
 	/// <summary>Whether others should see this player at all, for sentries and other targeting.</summary>
 	public static bool IsHidden( GameObject target ) =>

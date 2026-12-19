@@ -110,7 +110,8 @@ public sealed class Tf2PlayerBodies : GameObjectSystem<Tf2PlayerBodies>
 			renderer.Model = model;
 			body.Blue = !blue;
 		}
-		var skin = $"Skin {(blue ? 1 : 0)}";
+		// TF2 class models carry their Über skins two after the team's.
+		var skin = $"Skin {(blue ? 1 : 0) + (Tf2Status.Has( player.GameObject, Tf2Cond.Ubercharged ) ? 2 : 0)}";
 		body.Blue = blue;
 		if ( renderer.MaterialGroup != skin ) renderer.MaterialGroup = skin;
 
@@ -127,7 +128,7 @@ public sealed class Tf2PlayerBodies : GameObjectSystem<Tf2PlayerBodies>
 	{
 		var invisibility = Tf2Teams.Of( player )?.Invisibility ?? 0;
 		var alpha = 1 - invisibility;
-		var tint = Color.White.WithAlpha( alpha );
+		var tint = Tf2Status.TintOf( player.GameObject ).WithAlpha( alpha );
 		if ( renderer.Tint != tint ) renderer.Tint = tint;
 		renderer.RenderType = alpha < 0.99f ? ModelRenderer.ShadowRenderType.Off : ModelRenderer.ShadowRenderType.On;
 		foreach ( var child in renderer.GameObject.GetComponentsInChildren<ModelRenderer>() )
