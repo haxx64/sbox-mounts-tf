@@ -12,18 +12,17 @@ public sealed class LaunchedRound : Projectile
 	readonly record struct Flight( float Speed, string Model, string Trail = null, float Gravity = 0, float Lift = 0, float Radius = 0, float Lifetime = 10 );
 
 	// The weapon script supplies damage. Items sharing that script can fire quite different rounds.
+	// Speeds and blast radii are the family's base values: each item's attributes scale them in Fire.
 	static Flight Profile( Payload round, string item, float charge ) => round switch
 	{
-		Payload.Rocket when item == "air_strike" => new( 1100, World + "rocket_airstrike/w_rocket_airstrike.mdl", "rockettrail_airstrike", Radius: 131 ),
+		Payload.Rocket when item == "air_strike" => new( 1100, World + "rocket_airstrike/w_rocket_airstrike.mdl", "rockettrail_airstrike", Radius: 146 ),
 		Payload.Rocket when item == "rocket_jumper" => new( 1100, World + "rocket.mdl", "rockettrail_RocketJumper", Radius: 146 ),
-		Payload.Rocket => new( item == "liberty_launcher" ? 1540 : 1100, World + "rocket.mdl", "rockettrail", Radius: item == "beggars_bazooka" ? 117 : 146 ),
-		Payload.DirectHit => new( 1980, World + "rocket.mdl", "rockettrail", Radius: 44 ),
+		Payload.Rocket or Payload.DirectHit => new( 1100, World + "rocket.mdl", "rockettrail", Radius: 146 ),
 		Payload.EnergyBall => new( 1100, World + "drg_ball.mdl", charge >= 1 ? "drg_cow_rockettrail_charged" : "drg_cow_rockettrail_normal", Radius: 146 ),
 		Payload.Fireball => new( 3000, null, "projectile_fireball", Lifetime: 500f / 3000 ),
-		Payload.Grenade when item == "iron_bomber" => new( 1200, Workshop + "c_quadball/w_quadball_grenade.mdl", "pipebombtrail_red", 800, 200, 124, 1.4f ),
-		Payload.Grenade when item == "loch_n_load" => new( 1500, World + "grenade_grenadelauncher.mdl", "pipebombtrail_red", 800, 200, 110, 2 ),
+		Payload.Grenade when item == "iron_bomber" => new( 1200, Workshop + "c_quadball/w_quadball_grenade.mdl", "pipebombtrail_red", 800, 200, 146, 1.4f ),
 		Payload.Grenade => new( 1200, World + "grenade_grenadelauncher.mdl", "pipebombtrail_red", 800, 200, 146, 2 ),
-		Payload.Cannonball => new( 1440, World + "cannonball.mdl", "pipebombtrail_red", 800, 200, 146, 1 - charge ),
+		Payload.Cannonball => new( 1200, World + "cannonball.mdl", "pipebombtrail_red", 800, 200, 146, 1 - charge ),
 		Payload.Sticky => new( 900 + charge * 1500, item switch
 		{
 			"quickiebomb_launcher" => Workshop + "c_kingmaker_sticky/w_kingmaker_stickybomb.mdl",
@@ -35,7 +34,7 @@ public sealed class LaunchedRound : Projectile
 		Payload.Arrow => new( 1800 + charge * 800, World + "arrow.mdl", Gravity: 400 - charge * 320 ),
 		Payload.HealingBolt => new( 2400, Common + "c_leechgun/c_leech_proj.mdl", "healshot_trail_red", 160 ),
 		Payload.RepairBolt => new( 2400, World + "repair_claw.mdl", "healshot_trail_red", 160 ),
-		Payload.Flare when item == "manmelter" => new( 3000, World + "flaregun_shell.mdl", "drg_manmelter_projectile", 360 ),
+		Payload.Flare when item == "manmelter" => new( 2000, World + "flaregun_shell.mdl", "drg_manmelter_projectile", 360 ),
 		Payload.Flare => new( 2000, World + "flaregun_shell.mdl", "flaregun_trail_red", 240, Radius: 110 ),
 		Payload.EnergyRing => new( 1200, World + "drg_ball.mdl", item == "pomson_6000" ? "drg_pomson_projectile" : "drg_bison_projectile" ),
 		Payload.Orb => new( 700, null, "dxhr_lightningball_parent_red", Lifetime: 1.2f ),
@@ -71,11 +70,17 @@ public sealed class LaunchedRound : Projectile
 	internal static LaunchedRound Fire( Weapon weapon, Ray aim, Payload round, float damage, float charge )
 	{
 		var item = (weapon as Launcher)?.Variant;
-		var spread = item == "beggars_bazooka" ? 3 : round == Payload.Arrow && charge >= 5 ? 6 : 0;
+		var spread = round == Payload.Arrow && charge >= 5 ? 6 : ItemAttributes.Hook( weapon, "projectile_spread_angle", 0 );
 		charge = charge.Clamp( 0, 1 );
 		var flight = Profile( round, item, charge );
+		flight = flight with
+		{
+			Speed = ItemAttributes.Hook( weapon, "mult_projectile_speed", flight.Speed ),
+			Radius = ItemAttributes.Hook( weapon, "mult_explosion_radius", flight.Radius )
+		};
 		if ( round == Payload.Arrow ) damage = 50 + damage * charge;
-		if ( item == "quickiebomb_launcher" ) damage *= 1 + 0.35f * charge;
+		// The Quickiebomb Launcher: a full charge multiplies damage by stickybomb_charge_damage_increase.
+		damage *= 1 + (ItemAttributes.Hook( weapon, "stickybomb_charge_damage_increase", 1 ) - 1) * charge;
 		if ( round == Payload.EnergyBall && charge >= 1 ) damage *= 1.35f;
 
 		var facing = Rotation.LookAt( aim.Forward );
@@ -155,7 +160,8 @@ public sealed class LaunchedRound : Projectile
 			MountedEffects.Attach( TrailParticle, GameObject, MountName );
 	}
 
-	float ArmTime => _item switch { "scottish_resistance" => 1.6f, "quickiebomb_launcher" => 0.6f, _ => 0.8f };
+	// Stickies arm after 0.8 seconds, plus sticky_arm_time (Scottish Resistance +0.8, Quickiebomb -0.2).
+	float ArmTime => ItemAttributes.Hook( Weapon, "sticky_arm_time", 0.8f );
 
 	internal bool CanDetonate( Ray aim )
 	{
@@ -439,10 +445,12 @@ public sealed class LaunchedRound : Projectile
 		if ( Attacker.IsValid() && target != Attacker && Attacker.GetComponent<Tf2.Character>() is { } npc
 			&& npc.GetDisposition( target ) == Disposition.Friendly ) return 0;
 		var amount = base.BlastDamageAt( target, origin, center, out position );
+		// Blast jumping: the Gunboats and the Liberty Launcher cut the damage of your own explosions.
+		if ( amount > 0 && target == Attacker ) amount = ItemAttributes.HookCarried( Attacker, "rocket_jump_dmg_reduction", amount );
 		if ( amount > 0 && target != Attacker && Npcs.IsCharacter( target ) )
 		{
 			if ( _round is Payload.Flare or Payload.Spell || (_round == Payload.EnergyBall && _charged) ) Afterburn.Ignite( target, Weapon, 7.5f );
-			if ( _item == "black_box" ) _healing += amount;
+			if ( ItemAttributes.Has( Weapon, "add_health_on_radius_damage" ) ) _healing += amount;
 		}
 		return amount;
 	}
@@ -481,6 +489,8 @@ public sealed class LaunchedRound : Projectile
 			_ => (effect, sound)
 		};
 		Explode( particle: effect, rotation: normal == default ? Rotation.Identity : Rotation.LookAt( normal ), sound: sound );
-		if ( _healing > 0 ) Heal( Attacker, Math.Min( _healing / 4.5f, 20 ) );
+		// The Black Box: up to its attribute's health per rocket, all of it once the rocket deals 90 damage.
+		if ( _healing > 0 && ItemAttributes.Hook( Weapon, "add_health_on_radius_damage", 0 ) is > 0 and var most )
+			Heal( Attacker, Math.Min( _healing / 90 * most, most ) );
 	}
 }
