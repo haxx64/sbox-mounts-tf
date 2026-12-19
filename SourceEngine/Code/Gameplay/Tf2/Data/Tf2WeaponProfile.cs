@@ -1,5 +1,6 @@
-// Falloff and ramp-up values from TF: Source 2's data/weapons/*.tfweapon (https://github.com/FractureENT/TF-Source-3).
-// Copyright (c) 2022 Amper Software. MIT License: see LICENSE-TFS2.txt in this folder.
+// Ramp-up and falloff from the TF2 wiki's Damage page (https://wiki.teamfortress.com/wiki/Damage, checked 2026-12-19):
+// 150% point blank, 100% at 512 units and 50% from 1024 on, with the exceptions it lists for the scattergun (175%),
+// rockets (125%), syringes and the Pomson (120%), and grenades (no distance modifier).
 
 namespace Source1.Tf2;
 
@@ -30,11 +31,11 @@ public readonly record struct Tf2WeaponProfile( float Rampup, float Falloff, Tf2
 		["tf_weapon_sniperrifle"] = new( 1, 1, Tf2CritKind.None ), // crits come from headshots instead
 		// Projectiles
 		["tf_weapon_rocketlauncher"] = new( 1.25f, 0.5f, Tf2CritKind.Ranged ),
-		["tf_weapon_syringegun"] = new( 1.5f, 0.5f, Tf2CritKind.RapidFire ),
+		["tf_weapon_syringegun"] = new( 1.2f, 0.5f, Tf2CritKind.RapidFire ),
 		["tf_weapon_grenadelauncher"] = new( 1, 1, Tf2CritKind.Ranged ),
 		["tf_weapon_stickybomblauncher"] = new( 1, 1, Tf2CritKind.Ranged ),
 		["tf_weapon_pipebomblauncher"] = new( 1, 1, Tf2CritKind.Ranged ),
-		// Scout weapons whose item class names don't start with their family's, from the TF2 wiki's damage tables
+		// Scout weapons whose item class names don't start with their family's: the scattergun and general curves
 		["tf_weapon_soda_popper"] = new( 1.75f, 0.5f, Tf2CritKind.Ranged ),
 		["tf_weapon_pep_brawler_blaster"] = new( 1.75f, 0.5f, Tf2CritKind.Ranged ),
 		["tf_weapon_handgun_scout_primary"] = new( 1.5f, 0.5f, Tf2CritKind.Ranged ),
@@ -42,9 +43,9 @@ public readonly record struct Tf2WeaponProfile( float Rampup, float Falloff, Tf2
 		["tf_weapon_sentry_revenge"] = new( 1.5f, 0.5f, Tf2CritKind.Ranged ),
 		["tf_weapon_charged_smg"] = new( 1.5f, 0.5f, Tf2CritKind.RapidFire ),
 		["tf_weapon_flamethrower"] = new( 1, 1, Tf2CritKind.RapidFire ),
-		// Engineer unlocks, from the TF2 wiki's damage tables
-		["tf_weapon_drg_pomson"] = new( 1.2f, 0.53f, Tf2CritKind.Ranged ),
-		["tf_weapon_shotgun_building_rescue"] = new( 1.5f, 0.525f, Tf2CritKind.Ranged ),
+		// Engineer unlocks: the general curve, the Pomson's 120% ramp-up
+		["tf_weapon_drg_pomson"] = new( 1.2f, 0.5f, Tf2CritKind.Ranged ),
+		["tf_weapon_shotgun_building_rescue"] = new( 1.5f, 0.5f, Tf2CritKind.Ranged ),
 		["tf_weapon_mechanical_arm"] = new( 1, 1, Tf2CritKind.Ranged ),
 		// Melee
 		["tf_weapon_bat"] = Melee,
