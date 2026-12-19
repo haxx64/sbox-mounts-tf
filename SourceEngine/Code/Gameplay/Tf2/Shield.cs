@@ -71,7 +71,7 @@ public sealed class Shield : Melee
 		if ( !HasOwner || !IsActive || ReadyAt > 0 ) return;
 		ReadyAt = Cooldown;
 		_bash = 1.5f;
-		Owner.GetComponent<Afterburn>()?.Extinguish();
+		Tf2Status.Extinguish( Owner.GameObject );
 		Equipment.Play( "DemoCharge.Charging", Owner.WorldPosition );
 	}
 

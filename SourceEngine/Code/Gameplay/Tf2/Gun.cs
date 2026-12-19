@@ -44,6 +44,12 @@ public class Gun : BulletWeapon
 	internal override string BrassForEvent( SourceModelSequenceData.Event e ) =>
 		e.Id == 6002 ? (Setup.Data as WeaponData)?.Brass : null;
 
+	public override void PrimaryAttack()
+	{
+		base.PrimaryAttack();
+		if ( Attacker.IsValid() ) ITf2WeaponEvents.Post( x => x.OnAttacked( Attacker ) );
+	}
+
 	protected override void OnShootImpact( in ShotEffect shot )
 	{
 		if ( !shot.Hit || Application.IsDedicatedServer ) return;

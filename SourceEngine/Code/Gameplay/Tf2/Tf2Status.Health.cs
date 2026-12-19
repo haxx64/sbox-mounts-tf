@@ -79,8 +79,10 @@ public sealed partial class Tf2Status
 		var sound = Sounds.Sound( on ? "Fire.Engulf" : "TFPlayer.FlameOut", "tf2" );
 		if ( sound is not null ) Sound.Play( sound, target.WorldPosition );
 		if ( !on ) return;
-		var renderer = target.GetComponent<PlayerController>()?.Renderer?.GameObject ?? target;
-		var flames = MountedEffects.Attach( blue ? "burningplayer_blue" : "burningplayer_red", renderer, "tf2" );
+		// TF2 characters burn on their own body, in their team's colour.
+		var character = target.GetComponent<Character>();
+		var renderer = character?.Renderer?.GameObject ?? target.GetComponent<PlayerController>()?.Renderer?.GameObject ?? target;
+		var flames = MountedEffects.Attach( blue || character is { Blue: true } ? "burningplayer_blue" : "burningplayer_red", renderer, "tf2" );
 		if ( flames.IsValid() ) _flames[target] = flames;
 	}
 

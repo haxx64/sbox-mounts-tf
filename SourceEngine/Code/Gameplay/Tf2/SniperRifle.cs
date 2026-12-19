@@ -79,7 +79,7 @@ public sealed class SniperRifle : Gun, PlayerController.IEvents
 			// Sandbox doubles tagged head hits. The rifle already applied its own critical multiplier.
 			ShootBullet( hit, damage, Ballistics.Force, hitboxTags: false );
 			if ( Networking.IsHost && IsZoomed && Rifle == "sydney_sleeper" && hit.GameObject.IsValid() && LaunchedRound.Character( hit.GameObject ) is { } target )
-				target.GetOrAddComponent<JarCoating>().Apply( Payload.Jarate, this, 2 + charge * 3 );
+				Tf2Status.Add( target, Tf2Cond.Jarated, 2 + charge * 3, Holder?.GameObject, this );
 		}
 		return [hit];
 	}

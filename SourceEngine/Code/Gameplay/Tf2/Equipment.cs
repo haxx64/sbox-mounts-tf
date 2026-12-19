@@ -141,7 +141,7 @@ public sealed class Equipment : Gun
 				FullFuel = Math.Max( 0, (float)FullFuel ) + 15;
 				foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 					if ( player.WorldPosition.Distance( Owner.WorldPosition ) < 150 )
-						player.GetComponent<Afterburn>()?.Extinguish();
+						Tf2Status.Extinguish( player.GameObject );
 				Play( "Weapon_RocketPack.BoostersFire", origin, "rocketpack_exhaust_launch" );
 				break;
 			case Tool.Grapple:

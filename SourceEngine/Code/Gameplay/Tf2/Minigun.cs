@@ -71,7 +71,10 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 		State = IsHeld && !HasPrimaryAmmo() ? SpinState.Empty : fire ? SpinState.Firing : SpinState.Spinning;
 		SetNextFire( PrimaryDelay );
 		if ( State == SpinState.Firing && (!IsHeld || TakePrimaryAmmo()) )
+		{
 			ShootEffects( FireVolley( Ballistics.Pellets ) );
+			if ( Attacker.IsValid() ) ITf2WeaponEvents.Post( x => x.OnAttacked( Attacker ) );
+		}
 	}
 
 	// The first second at speed improves accuracy and damage, even when holding secondary fire.
@@ -86,7 +89,7 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 	{
 		if ( !Networking.IsHost || !IsActive ) return;
 		if ( Variant == "huo_long_heater" && hit.DamageInfo.Weapon == GameObject && hit.DamageInfo.Tags.Has( DamageTags.Bullet )
-			&& hit.Victim.GetComponent<Afterburn>() is { Burning: true } )
+			&& Tf2Status.IsBurning( hit.Victim ) )
 			hit.AcceptedDamage *= 1.25f;
 		if ( SpunUp && hit.Victim == Attacker && Variant is ("natascha" or "brass_beast")
 			&& Npcs.HealthOf( Attacker ) is { } health && health.Health < health.MaxHealth * 0.5f )
@@ -128,7 +131,7 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 			var damage = new DamageInfo( 12, Attacker, GameObject ) { Origin = origin, Position = end };
 			damage.Tags.Add( DamageTags.Burn );
 			health.OnDamage( damage );
-			Afterburn.Ignite( target, this, 4 );
+			Tf2Status.Ignite( target, Attacker, this, 4 );
 		}
 	}
 

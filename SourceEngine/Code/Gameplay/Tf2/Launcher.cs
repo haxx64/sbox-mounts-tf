@@ -218,6 +218,7 @@ public class Launcher : Gun
 	void Launch( Ray ray, float charge )
 	{
 		if ( !float.IsFinite( charge ) ) return;
+		if ( Attacker.IsValid() ) ITf2WeaponEvents.Post( x => x.OnAttacked( Attacker ) );
 		if ( Variant == "short_circuit" )
 		{
 			var hit = BulletTrace( ray, 256, 0 ).Run();

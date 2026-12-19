@@ -97,6 +97,7 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 		_raised = _backhand = false;
 		SetNextPrimaryFire( SwingDelay );
 		MeleeSwingEffects( aim.Position, aim.Project( Range ), right, true, SwingClip( right ), IsBackstab ? "burst" : "melee_miss" );
+		if ( Attacker.IsValid() ) ITf2WeaponEvents.Post( x => x.OnAttacked( Attacker ) );
 
 		// Spy checks and strikes immediately. Other weapons trace where the player aims at contact.
 		if ( IsKnife ) Strike( aim, hit );
@@ -179,7 +180,7 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 		if ( Variant == "fists_of_steel" && hit.Victim == Attacker )
 			hit.AcceptedDamage *= hit.DamageInfo.Tags.Has( DamageTags.Melee ) ? 2 : 0.6f;
 		if ( hit.DamageInfo.Weapon != GameObject || !hit.DamageInfo.Tags.Has( DamageTags.Melee ) ) return;
-		if ( Variant is ("axtinguisher" or "postal_pummeler" or "sun_on_a_stick") && hit.Victim.GetComponent<Afterburn>() is { Burning: true } )
+		if ( Variant is ("axtinguisher" or "postal_pummeler" or "sun_on_a_stick") && Tf2Status.IsBurning( hit.Victim ) )
 		{
 			hit.AcceptedDamage *= Variant == "sun_on_a_stick" ? 3 : 1.35f;
 			LaunchedRound.Effect( hit.DamageInfo.Position, "crit_text", "TFPlayer.CritHit" );
@@ -193,13 +194,13 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 		switch ( Variant )
 		{
 			case "sharpened_volcano_fragment":
-				Afterburn.Ignite( hit.Victim, this, 10 );
+				Tf2Status.Ignite( hit.Victim, hit.Instigator, this, 10 );
 				break;
 			case "postal_pummeler" or "axtinguisher":
-				hit.Victim.GetComponent<Afterburn>()?.Extinguish();
+				Tf2Status.Extinguish( hit.Victim );
 				break;
 			case "tribalmans_shiv" or "southern_hospitality" or "boston_basher" or "three_rune_blade":
-				hit.Victim.GetOrAddComponent<Bleeding>().StartBleeding( hit.Instigator, this );
+				Tf2Status.Add( hit.Victim, Tf2Cond.Bleeding, Tf2Status.BleedTime, hit.Instigator, this );
 				break;
 		}
 	}
