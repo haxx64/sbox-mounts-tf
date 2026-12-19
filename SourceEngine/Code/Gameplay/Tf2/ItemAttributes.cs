@@ -1,0 +1,79 @@
+using System;
+
+namespace Source1.Tf2;
+
+/// <summary>
+/// Looks up item attributes by attribute class, as TF2's items do: a value starts at its base and each attribute of
+/// that class on the relevant items changes it (see <see cref="AttributeFormat"/>). Items are identified by their
+/// schema entry, which every peer resolves locally, so clients compute the same values as the host.
+/// </summary>
+internal static class ItemAttributes
+{
+	/// <summary>The schema entry of a TF2 weapon, or null for anything else.</summary>
+	public static ItemDefinition Of( Component item ) => (item as Weapon)?.Setup.Data is WeaponData data ? data.Definition : null;
+
+	/// <summary><paramref name="value"/> changed by the attributes on <paramref name="item"/> itself, such as its mult_dmg.</summary>
+	public static float Hook( Component item, string attributeClass, float value ) => Of( item )?.Hook( attributeClass, value ) ?? value;
+
+	/// <summary>Whether <paramref name="item"/> has any attribute of this class.</summary>
+	public static bool Has( Component item, string attributeClass ) => Of( item )?.Has( attributeClass ) == true;
+
+	sealed class Cache
+	{
+		public int Signature;
+		public readonly Dictionary<string, float> Values = new();
+	}
+
+	static readonly Dictionary<GameObject, Cache> _caches = new();
+
+	/// <summary>
+	/// <paramref name="value"/> changed by every item <paramref name="owner"/> carries, such as boots that reduce blast
+	/// damage. With <paramref name="activeOnly"/>, or for classes ending in _active, only the active weapon counts, for
+	/// effects that apply while it's out (the Winger's jump height).
+	/// The result is cached until the inventory or the active weapon changes.
+	/// </summary>
+	public static float HookCarried( GameObject owner, string attributeClass, float value, bool activeOnly = false )
+	{
+		if ( !owner.IsValid() || owner.GetComponent<BaseInventoryComponent>() is not { } inventory ) return value;
+
+		var signature = inventory.ActiveItem?.GetHashCode() ?? 0;
+		foreach ( var item in inventory.Items ) signature = HashCode.Combine( signature, item );
+		if ( !_caches.TryGetValue( owner, out var cache ) )
+		{
+			// Drop owners that were destroyed before adding another.
+			if ( _caches.Count > 64 )
+				foreach ( var gone in _caches.Keys.Where( x => !x.IsValid() ).ToList() ) _caches.Remove( gone );
+			_caches[owner] = cache = new Cache();
+		}
+		if ( cache.Signature != signature )
+		{
+			cache.Signature = signature;
+			cache.Values.Clear();
+		}
+		// Cached as the factor or offset from a base of 1 or 0, so callers can pass any base value.
+		var additive = IsAdditive( attributeClass );
+		activeOnly |= attributeClass.EndsWith( "_active", StringComparison.Ordinal );
+		var key = activeOnly ? attributeClass + "@active" : attributeClass;
+		if ( !cache.Values.TryGetValue( key, out var combined ) )
+		{
+			combined = additive ? 0 : 1;
+			foreach ( var item in inventory.Items )
+				if ( !activeOnly || item == inventory.ActiveItem ) combined = Of( item )?.Hook( attributeClass, combined ) ?? combined;
+			cache.Values[key] = combined;
+		}
+		return additive ? value + combined : value * combined;
+	}
+
+	/// <summary>Whether a class adds rather than multiplies, judged from the first schema attribute using it.</summary>
+	static bool IsAdditive( string attributeClass )
+	{
+		lock ( _formats )
+		{
+			if ( _formats.TryGetValue( attributeClass, out var known ) ) return known;
+			var format = ItemSchema.All.SelectMany( x => x.Attributes ).FirstOrDefault( x => x.Class == attributeClass ).Format;
+			return _formats[attributeClass] = format is AttributeFormat.Add or AttributeFormat.Or;
+		}
+	}
+
+	static readonly Dictionary<string, bool> _formats = new();
+}
