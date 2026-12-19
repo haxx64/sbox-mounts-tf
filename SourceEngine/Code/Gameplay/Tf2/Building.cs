@@ -20,10 +20,15 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	public virtual Vector3 EyePosition => WorldPosition + Vector3.Up * 32;
 	protected virtual bool Shielded => false;
-	protected virtual float BuildTime => 21;
+	/// <summary>The building's block in TF2's scripts/objects.txt, such as OBJ_SENTRYGUN.</summary>
+	protected abstract string ObjectName { get; }
+	/// <summary>Its objects.txt stats; the fallbacks are TF2's shipped values, for when the file can't be read.</summary>
+	internal BuildingData Data => BuildingData.Get( ObjectName, new BuildingData( 20, 100, 200, 1.5f, null ) );
+	protected virtual float BuildTime => Data.BuildTime;
+	int UpgradeCost => Math.Max( 1, Data.UpgradeCost );
 	protected abstract string ModelName { get; }
 	protected virtual string SapperModel => Label;
-	protected abstract string ExplosionSound { get; }
+	protected virtual string ExplosionSound => Data.ExplodeSound;
 	protected abstract string Label { get; }
 	protected abstract string DamageEffect { get; }
 	protected virtual string DamageAttachment => "build_point_0";
@@ -63,7 +68,50 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Sync( SyncFlags.FromHost )] public float Health { get; private set; } = 1;
 	public float MaxHealth => Level switch { 1 => 150, 2 => 180, _ => 216 };
-	[Property] public bool Blue { get; set; }
+	[Sync( SyncFlags.FromHost )] bool BlueTeam { get; set; }
+
+	/// <summary>
+	/// Whether the building is on BLU. It can be switched in Sandbox's inspector: the host then unpairs, unsaps and
+	/// retargets it, and every client changes its skin, beams and effects. The team decides the skin: a skin picked in
+	/// the inspector snaps back to the team's.
+	/// </summary>
+	[Property, ClientEditable, Title( "BLU team" )]
+	public bool Blue
+	{
+		get => BlueTeam;
+		set
+		{
+			if ( BlueTeam == value ) return;
+			BlueTeam = value;
+			if ( Networking.IsHost && Health > 0 && GameObject.IsValid() && GameObject.Enabled ) ChangeTeam();
+		}
+	}
+
+	bool? _shownBlue;
+
+	/// <summary>On the host, after <see cref="Blue"/> changes.</summary>
+	protected virtual void OnTeamChanged() { }
+	/// <summary>On every client, once the new team has arrived.</summary>
+	protected virtual void OnTeamShown() { }
+
+	void ChangeTeam()
+	{
+		Sapper = null;
+		_spy = null;
+		OnTeamChanged();
+	}
+
+	void ShowTeam()
+	{
+		var first = _shownBlue is null;
+		_shownBlue = Blue;
+		if ( first ) return;
+		if ( _sapperModel.IsValid() ) _sapperModel.Destroy();
+		_sapperTimer?.Stop();
+		_sapperTimer = null;
+		_damageStage = -1;
+		OnTeamShown();
+	}
 	[Sync( SyncFlags.FromHost )] public int Level { get; private set; } = 1;
 	[Sync( SyncFlags.FromHost )] public BuildingState State { get; protected set; }
 	[Sync( SyncFlags.FromHost )] public float Progress { get; private set; }
@@ -138,7 +186,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		if ( Health <= 0 ) return;
 		if ( Networking.IsHost && Constructing && !Sapped )
 		{
-			var duration = State == BuildingState.Upgrading ? 1.5f : BuildTime;
+			var duration = State == BuildingState.Upgrading ? Data.UpgradeDuration : BuildTime;
 			var step = Math.Min( 1 - Progress, Time.Delta * (_assisted > 0 && Level == 1 ? 2 : 1) / duration );
 			Progress += step;
 			if ( State == BuildingState.Constructing ) Health = Math.Min( MaxHealth, Health + step * (MaxHealth - 1) );
@@ -175,7 +223,6 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			_nextAssemblyEvent = 0;
 			_firstSample = true;
 			_assemblyEvents = Constructing && clip is not null ? ModelSequences.Of( model ).Get( clip )?.Events.OrderBy( e => e.Cycle ).ToArray() ?? [] : [];
-			Renderer.MaterialGroup = model.GetMaterialGroupName( Blue ? 1 : 0 );
 			_animation.Dispose();
 			_animation.TimeControlledOverlay = "assembly";
 			var layers = new Dictionary<string, IReadOnlyList<string>>();
@@ -183,6 +230,9 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 			ConfigureAnimation( layers );
 			_animation.OverlayLayers = layers;
 		}
+		if ( _shownBlue != Blue ) ShowTeam();
+		var skin = model.GetMaterialGroupName( Blue ? 1 : 0 );
+		if ( Renderer.MaterialGroup != skin ) Renderer.MaterialGroup = skin;
 		if ( Sapped && !Application.IsDedicatedServer ) ShowSapper();
 		if ( !Application.IsDedicatedServer ) UpdateDamageEffect();
 		if ( !_animation.Ensure( Renderer, _sequences, Idle ) ) return;
@@ -229,7 +279,7 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	IPressable.Tooltip? IPressable.GetTooltip( IPressable.Event e ) => Blue ? null : new IPressable.Tooltip(
 		Constructing ? $"Building level {Level} ({Progress:P0})" : Health < MaxHealth ? $"Repair {Label} ({Health:0}/{MaxHealth})"
-		: Level < 3 ? $"Upgrade {Label} ({UpgradeMetal}/200)" : Status, "build", null );
+		: Level < 3 ? $"Upgrade {Label} ({UpgradeMetal}/{UpgradeCost})" : Status, "build", null );
 
 	bool IPressable.CanPress( IPressable.Event e ) => !Blue;
 	bool IPressable.Press( IPressable.Event e ) => Service( e );
@@ -295,8 +345,8 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 
 	protected void SetUpgrade( int level, int metal )
 	{
-		UpgradeMetal = metal % 200;
-		var next = level + metal / 200;
+		UpgradeMetal = metal % UpgradeCost;
+		var next = level + metal / UpgradeCost;
 		if ( next <= Level ) return;
 		Level = next;
 		Health = MaxHealth;

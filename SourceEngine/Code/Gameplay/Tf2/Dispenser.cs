@@ -15,7 +15,7 @@ public sealed class Dispenser : Building
 	}
 
 	protected override string Label => "dispenser";
-	protected override string ExplosionSound => "Building_Dispenser.Explode";
+	protected override string ObjectName => "OBJ_DISPENSER";
 	protected override string DamageEffect => "dispenserdamage";
 	protected override string ModelName => (Level == 1 ? "dispenser" : $"dispenser_lvl{Level}") + (Constructing ? "" : "_light");
 	protected override string Idle => Constructing && Level > 1 ? "upgrade" : "ref";
@@ -101,6 +101,14 @@ public sealed class Dispenser : Building
 				_beams[patient] = beam = new HealingBeam( GameObject, Blue );
 			beam.Update( origin, Rotation.LookAt( Npcs.CapturePoint( patient ) - origin ), patient );
 		}
+	}
+
+	protected override void OnTeamChanged() => Patients.Clear();
+
+	protected override void OnTeamShown()
+	{
+		foreach ( var beam in _beams.Values ) beam.Stop();
+		_beams.Clear();
 	}
 
 	protected override void OnDestroy()

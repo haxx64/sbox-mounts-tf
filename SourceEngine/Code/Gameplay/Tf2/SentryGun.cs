@@ -31,9 +31,8 @@ public sealed partial class SentryGun : Building
 
 	protected override string ModelName => $"sentry{Level}{(Constructing ? "_heavy" : "")}";
 	protected override string SapperModel => $"sentry{Level}";
-	protected override string ExplosionSound => "Building_Sentry.Explode";
+	protected override string ObjectName => "OBJ_SENTRYGUN";
 	protected override string Label => "sentry";
-	protected override float BuildTime => 10;
 	protected override string Status => $"Resupply sentry ({Shells}/{ShellCapacity} shells, {Rockets}/20 rockets)";
 	protected override string DamageEffect => "sentrydamage";
 	protected override string DamageAttachment => Level == 3 ? "sentrydamage" : "build_point_0";

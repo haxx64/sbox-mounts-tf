@@ -92,6 +92,8 @@ public sealed partial class SentryGun
 		return best;
 	}
 
+	protected override void OnTeamChanged() => _enemy = null;
+
 	protected override void AnimateActive()
 	{
 		_animation.SetPoseParameter( "aim_yaw", -Aim.yaw );
